@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://metastac.kr/sitemap.xml
+LLMs-Txt: https://metastac.kr/llms.txt

@@ -1,0 +1,20 @@
+{
+  "name": "metastackr",
+  "tagline": "meta-repo orchestration platform",
+  "description": "An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine.",
+  "url": "https://metastac.kr",
+  "github": "https://github.com/eliotstocker/MetaStackr",
+  "favicon": "📦",
+  "theme": {
+    "mode": "dark",
+    "gradientFrom": "#00FF88",
+    "gradientTo": "#FACC15"
+  },
+  "headExtra": "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css\" />",
+  "nav": [
+    { "label": "How It Works", "href": "#flow" },
+    { "label": "Features", "href": "#features" },
+    { "label": "CLI", "href": "#cli" },
+    { "label": "GitHub", "href": "https://github.com/eliotstocker/MetaStackr", "primary": true }
+  ]
+}

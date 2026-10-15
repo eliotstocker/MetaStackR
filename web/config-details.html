@@ -1,77 +1,224 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>metastackr — meta-repo orchestration platform</title>
-<meta name="description" content="An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;400;500;700&display=swap" />
-<link rel="stylesheet" href="assets/style.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>metastackr — meta-repo orchestration platform</title>
+  <meta name="description" content="An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
+  <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
+  <meta name="llms" content="/llms.txt" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "metastackr",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "All",
+  "description": "An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine.",
+  "url": "https://metastac.kr",
+  "documentation": "https://metastac.kr/llms.txt"
+}
+  </script>
 </head>
 <body>
 
 <header class="nav">
   <div class="nav-inner">
-    <span class="wordmark">metastackr</span>
+    <a href="index.html" class="wordmark">metastackr</a>
     <nav>
-      <div class="dropdown">
-        <button class="dropdown-btn">Connect Platform ▾</button>
-        <div class="dropdown-menu">
-          <a class="dropdown-item" href="https://github.com/apps/metastackr" target="_blank" rel="noopener">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-            GitHub App
-          </a>
-          <a class="dropdown-item" href="https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository" target="_blank" rel="noopener">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M15.97 9.058l-.872-2.684a.426.426 0 00-.81-.005l-.893 2.748H6.598L5.705 6.369a.426.426 0 00-.81.005L4.023 9.058a.426.426 0 00.154.475l5.526 4.015a.426.426 0 00.502 0l5.526-4.015a.426.426 0 00.154-.475z"/></svg>
-            GitLab OAuth
-          </a>
-        </div>
-      </div>
       <a href="#flow">How It Works</a>
-      <a href="#comparison">Why Tho?</a>
       <a href="#features">Features</a>
-      <a href="#extensions">Extensions</a>
-      <a href="#cli">CLI Commands</a>
-      <a href="#agents">Agents</a>
-      <a href="https://github.com/eliotstocker/MetaStackr">GitHub</a>
+      <a href="#cli">CLI</a>
+      <a href="https://github.com/eliotstocker/MetaStackr" class="nav-btn">GitHub</a>
     </nav>
   </div>
 </header>
 
 <main>
-
-  <section id="config" class="config">
+<section class="hero">
 <h1>MetaStackr Configuration Details</h1>
 <p>MetaStackr coordinates multi-repo submodules using a config file. Below is the configuration structure and edge definitions.</p>
+</section>
+
+<section id="schema-specifications">
 <h2>Schema Specifications</h2>
 <ul>
 <li><strong>name</strong>: Name of the parent meta-repository.</li>
 <li><strong>allowCodePull</strong>: Boolean flag (default <code>false</code>) indicating if the orchestration server is authorized to pull/clone repository source code.</li>
-<li><strong>submodules</strong>: List of tracked submodules.<ul>
+<li><strong>submodules</strong>: List of tracked submodules.</li>
 <li><strong>path</strong>: The filesystem path relative to the root meta-repository.</li>
 <li><strong>repo</strong>: The remote GitHub repository identifier (e.g. <code>org/sub-repo</code>).</li>
 <li><strong>dependsOn</strong>: Array of submodule paths that must be merged/processed BEFORE this submodule.</li>
 </ul>
-</li>
-</ul>
+</section>
+
+<section id="opt-in-code-access-benefits">
 <h2>Opt-In Code Access Benefits</h2>
 <p>When <code>allowCodePull</code> is enabled (<code>true</code>), the backend gains permission to cache and inspect files, unlocking the following features:</p>
-<ol>
+<ol class="step-list">
 <li><strong>Static Import Dependency Analysis</strong>: Auto-builds topological DAGs by scanning file imports directly.</li>
 <li><strong>Local Dry-Run Reconciliations</strong>: Simulates merges locally to detect conflicts and raise warnings before writing pointer updates back to remote origins.</li>
 <li><strong>Check Run Diff Integration</strong>: Formats detailed warnings in the check run status showing exact line differences in mismatching submodule files.</li>
 </ol>
-    </section>
-
+</section>
 </main>
 
 <footer>
-  <p>MIT licensed. <a href="https://github.com/eliotstocker/MetaStackr">github.com/eliotstocker/MetaStackr</a></p>
+  <p>MIT licensed · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/eliotstocker/MetaStackr">github.com/eliotstocker/MetaStackr</a> · <button type="button" class="footer-apps-btn" popovertarget="stackr-apps-popover">Other Apps ▴</button></p>
+  <div id="stackr-apps-popover" popover="auto" class="stackr-apps-popover">
+    <div class="stackr-apps-header">*stac.kr suite</div>
+    <div class="stackr-apps-list">
+      <a href="https://vibestac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #ff6ec7, #ffa500)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibestac.kr</span>
+          <span class="stackr-app-desc">One-command local dev stack & MCP server</span>
+        </span>
+      </a>
+      <a href="https://metastac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #00FF88, #FACC15)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">metastac.kr</span>
+          <span class="stackr-app-desc">Stacked PRs & multi-repo git orchestration</span>
+        </span>
+      </a>
+      <a href="https://vibebac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #6366f1, #06b6d4)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibebac.kr</span>
+          <span class="stackr-app-desc">Instant zero-config backend for AI agents</span>
+        </span>
+      </a>
+      <a href="https://deploystac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #a855f7, #f43f5e)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">deploystac.kr</span>
+          <span class="stackr-app-desc">Lightweight GitOps promotion dashboard</span>
+        </span>
+      </a>
+    </div>
+  </div>
 </footer>
 
+<script>
+  function copyInstallPill(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (!el.dataset.orig) el.dataset.orig = el.innerText;
+      el.classList.add('copied');
+      el.innerText = 'Copied to clipboard';
+      setTimeout(() => {
+        el.innerText = el.dataset.orig;
+        el.classList.remove('copied');
+      }, 1400);
+    });
+  }
+  function copyPromptBox(btn) {
+    const box = btn.closest('.agent-prompt-box');
+    const pre = box ? box.querySelector('.agent-prompt-content') : null;
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.innerText;
+      btn.innerText = 'Copied';
+      setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
 
+  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  (function initAsciiGlitch() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const logo = document.querySelector('.ascii-logo');
+    if (!logo) return;
+
+    const rawLines = logo.textContent.split('\n');
+    const maxLen = Math.max(...rawLines.map((l) => l.length));
+    const baseLines = rawLines.map((l) => l.padEnd(maxLen, ' '));
+    const baseText = baseLines.join('\n');
+    logo.textContent = baseText;
+
+    const GLITCH_CHARS = '_|/\\[]=-~:;+*#░▒▓';
+
+    function renderCorruptedFrame(intensity = 1) {
+      // Pick 1 or 2 localized horizontal windows (8 to 18 columns wide)
+      const nextLines = baseLines.map((line) => line.split(''));
+      const numPatches = Math.random() < 0.45 ? 2 : 1;
+
+      for (let p = 0; p < numPatches; p++) {
+        const sliceWidth = 8 + Math.floor(Math.random() * 12 * intensity);
+        const sliceStart = Math.floor(Math.random() * Math.max(1, maxLen - sliceWidth));
+        const sliceEnd = Math.min(maxLen, sliceStart + sliceWidth);
+        const shearRow = Math.floor(Math.random() * baseLines.length);
+        const shearShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+
+        baseLines.forEach((line, r) => {
+          // Analogue horizontal scanline shear on the chosen row within/around the slice
+          if (r === shearRow) {
+            for (let c = Math.max(0, sliceStart - 2); c < Math.min(maxLen, sliceEnd + 2); c++) {
+              const srcCol = c - shearShift;
+              nextLines[r][c] = (srcCol >= 0 && srcCol < maxLen) ? line[srcCol] : ' ';
+            }
+          }
+
+          // Localized character static corruption inside the slice
+          for (let c = sliceStart; c < sliceEnd; c++) {
+            const orig = nextLines[r][c];
+            const isInk = orig !== ' ';
+            const prob = isInk ? 0.55 * intensity : 0.14 * intensity;
+            if (Math.random() < prob) {
+              nextLines[r][c] = (isInk && Math.random() < 0.22)
+                ? ' '
+                : GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+            }
+          }
+        });
+      }
+
+      logo.textContent = nextLines.map((chars) => chars.join('')).join('\n');
+    }
+
+    function triggerBurst(intensity = 1) {
+      const frames = 3 + Math.floor(Math.random() * 4);
+      let step = 0;
+
+      function tick() {
+        if (step < frames) {
+          // Occasional brief clean frame mid-burst like an analogue sync recovery
+          if (step > 0 && Math.random() < 0.2) {
+            logo.textContent = baseText;
+          } else {
+            renderCorruptedFrame(intensity);
+          }
+          step++;
+          setTimeout(tick, 45 + Math.random() * 45);
+        } else {
+          logo.textContent = baseText;
+        }
+      }
+      tick();
+    }
+
+    function scheduleLoop() {
+      const delay = 6500 + Math.random() * 7500;
+      setTimeout(() => {
+        triggerBurst(1);
+        if (Math.random() < 0.25) {
+          setTimeout(() => triggerBurst(0.7), 180 + Math.random() * 120);
+        }
+        scheduleLoop();
+      }, delay);
+    }
+
+    setTimeout(() => triggerBurst(0.85), 900);
+    scheduleLoop();
+    logo.addEventListener('mouseenter', () => triggerBurst(1.15));
+  })();
+</script>
 </body>
 </html>

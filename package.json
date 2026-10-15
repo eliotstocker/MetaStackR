@@ -4,6 +4,7 @@
   "private": true,
   "description": "MetaStackr multi-repo orchestration system and extensions",
   "scripts": {
+    "build:site": "node web/build.js",
     "release": "semantic-release",
     "release:cli": "semantic-release --config .releaserc.json",
     "release:vscode": "semantic-release --config extensions/vscode/.releaserc.json",
@@ -19,6 +20,7 @@
     "@semantic-release/github": "^11.0.0",
     "@semantic-release/npm": "^12.0.0",
     "@semantic-release/release-notes-generator": "^14.0.0",
-    "semantic-release": "^24.0.0"
+    "semantic-release": "^24.0.0",
+    "stackr-site": "git+https://github.com/eliotstocker/stackr-site.git"
   }
 }

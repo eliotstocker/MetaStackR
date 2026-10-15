@@ -1,1 +1,0 @@
-<p><code>git meta</code> inspects local submodule drift and live remote PR statuses, enforces bottom-up pushes, and triggers topological cascade merges automatically.</p>
