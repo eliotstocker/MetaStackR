@@ -135,7 +135,7 @@
 <details class="alt-method">
   <summary>Alternative: install unpacked from GitHub Releases</summary>
   <div class="alt-method__body">
-    <p>Download <code>metastackr-chrome.zip</code> from <a href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">GitHub Releases</a>, unzip it, and load it via <code>chrome://extensions</code> with Developer mode enabled.</p>
+    <p>Download <code>metastackr-chrome.zip</code> from <a href="https://github.com/eliotstocker/MetaStackR/releases/download/chrome-v1.0.0/metastackr-chrome.zip" data-release-prefix="chrome-v" target="_blank" rel="noopener">GitHub Releases</a>, unzip it, and load it via <code>chrome://extensions</code> with Developer mode enabled.</p>
   </div>
 </details>
 </section>
@@ -156,7 +156,7 @@
 <li>Adds a collapsible <strong>MetaStackr Status</strong> view in the Source Control sidebar powered by <code>git meta status --json</code>.</li>
 </ul>
 <div class="recommended-cta">
-  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a>
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/vscode-v1.1.0/metastackr-vscode.vsix" data-release-prefix="vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a>
   <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode" target="_blank" rel="noopener">View source on GitHub</a>
 </div>
 <p>Install after downloading:</p>
@@ -169,7 +169,7 @@
 <li>For AI assistants in JetBrains IDEs, initialize your repo with <code>git meta init</code> so <code>AGENTS.md</code> sits in the project root.</li>
 </ul>
 <div class="recommended-cta">
-  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/jetbrains-v1.1.0/jetbrains-1.1.0.zip" data-release-prefix="jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
   <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a>
 </div>
 <p>Install after downloading via <strong>Settings/Preferences > Plugins > Gear icon > Install Plugin from Disk...</strong> and pick the downloaded <code>.zip</code>.</p>
@@ -180,7 +180,7 @@
 <li>Reads <code>.gitmodules</code> and injects your submodule map plus MetaStackr workflow rules into the system prompt automatically, and exposes <code>metastackr_*</code> tools wrapping <code>git-meta --json</code>.</li>
 </ul>
 <div class="recommended-cta">
-  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/opencode-v1.0.0/metastackr-opencode.zip" data-release-prefix="opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
   <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">View source on GitHub</a>
 </div>
 <p>Unzip <code>metastackr-opencode.zip</code> into <code>.opencode/plugins/metastackr</code> (or <code>~/.config/opencode/plugins/metastackr</code>) and register it in <code>opencode.json</code>:</p>
@@ -357,6 +357,60 @@
     scheduleLoop();
     logo.addEventListener('mouseenter', () => triggerBurst(1.15));
   })();
+</script>
+<script id="release-links-resolver">
+(() => {
+    const links = document.querySelectorAll('a[data-release-prefix]');
+    if(links.length < 1) {
+        return;
+    }
+
+    const cacheKey = 'metastackr_releases_v1';
+    const ttlMs = 600000;
+
+    const applyReleases = releases => {
+        if(!Array.isArray(releases)) {
+            return;
+        }
+        links.forEach(link => {
+            const prefix = link.getAttribute('data-release-prefix');
+            if(!prefix) {
+                return;
+            }
+            const match = releases.find(r => !r.draft && typeof r.tag_name === 'string' && r.tag_name.startsWith(prefix));
+            if(!match) {
+                return;
+            }
+            const assetUrl = Array.isArray(match.assets) && match.assets.length > 0
+                ? match.assets[0].browser_download_url
+                : null;
+            link.href = assetUrl || match.html_url || link.href;
+        });
+    };
+
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+        if(cached && (Date.now() - cached.ts) < ttlMs) {
+            applyReleases(cached.releases);
+            return;
+        }
+    } catch(e) {}
+
+    fetch('https://api.github.com/repos/eliotstocker/MetaStackR/releases?per_page=30')
+        .then(resp => {
+            if(!resp.ok) {
+                throw new Error('Failed to load releases');
+            }
+            return resp.json();
+        })
+        .then(releases => {
+            applyReleases(releases);
+            try {
+                sessionStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), releases}));
+            } catch(e) {}
+        })
+        .catch(() => {});
+})();
 </script>
 </body>
 </html>

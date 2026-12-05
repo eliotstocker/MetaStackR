@@ -587,19 +587,19 @@
 <div class="feature">
 <h3>VS Code Extension</h3>
 <p>One flat Source Control list hiding raw submodules, Language Model Tools for AI agents, and an optional <code>MetaStackr Status</code> pane.</p>
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/vscode-v1.1.0/metastackr-vscode.vsix" data-release-prefix="vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
 <p><a class="alt-link" href="integrations.html#vscode">Details &amp; install guide</a></p>
 </div>
 <div class="feature">
 <h3>JetBrains Plugin</h3>
 <p>MetaStackr VCS integration for IntelliJ, PyCharm, WebStorm, and GoLand hiding submodule pointers, with a <code>git meta status</code> tool window.</p>
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/jetbrains-v1.1.0/jetbrains-1.1.0.zip" data-release-prefix="jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
 <p><a class="alt-link" href="integrations.html#jetbrains">Details &amp; install guide</a></p>
 </div>
 <div class="feature">
 <h3>OpenCode Plugin</h3>
 <p>Blocks raw git commands inside submodules, injects <code>.gitmodules</code> rules into system prompts, and exposes <code>metastackr_*</code> tools directly to agents.</p>
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/opencode-v1.0.0/metastackr-opencode.zip" data-release-prefix="opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
 <p><a class="alt-link" href="integrations.html#opencode">Details &amp; setup guide</a></p>
 </div>
 </div>
@@ -801,6 +801,60 @@
     scheduleLoop();
     logo.addEventListener('mouseenter', () => triggerBurst(1.15));
   })();
+</script>
+<script id="release-links-resolver">
+(() => {
+    const links = document.querySelectorAll('a[data-release-prefix]');
+    if(links.length < 1) {
+        return;
+    }
+
+    const cacheKey = 'metastackr_releases_v1';
+    const ttlMs = 600000;
+
+    const applyReleases = releases => {
+        if(!Array.isArray(releases)) {
+            return;
+        }
+        links.forEach(link => {
+            const prefix = link.getAttribute('data-release-prefix');
+            if(!prefix) {
+                return;
+            }
+            const match = releases.find(r => !r.draft && typeof r.tag_name === 'string' && r.tag_name.startsWith(prefix));
+            if(!match) {
+                return;
+            }
+            const assetUrl = Array.isArray(match.assets) && match.assets.length > 0
+                ? match.assets[0].browser_download_url
+                : null;
+            link.href = assetUrl || match.html_url || link.href;
+        });
+    };
+
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+        if(cached && (Date.now() - cached.ts) < ttlMs) {
+            applyReleases(cached.releases);
+            return;
+        }
+    } catch(e) {}
+
+    fetch('https://api.github.com/repos/eliotstocker/MetaStackR/releases?per_page=30')
+        .then(resp => {
+            if(!resp.ok) {
+                throw new Error('Failed to load releases');
+            }
+            return resp.json();
+        })
+        .then(releases => {
+            applyReleases(releases);
+            try {
+                sessionStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), releases}));
+            } catch(e) {}
+        })
+        .catch(() => {});
+})();
 </script>
 </body>
 </html>

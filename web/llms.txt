@@ -80,19 +80,19 @@ Native PR matrix tab, real-time submodule synchronization status, and auto-merge
 ### VS Code Extension
 One flat Source Control list hiding raw submodules, Language Model Tools for AI agents, and an optional `MetaStackr Status` pane.
 
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/vscode-v1.1.0/metastackr-vscode.vsix" data-release-prefix="vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
 <a class="alt-link" href="integrations.html#vscode">Details &amp; install guide</a>
 
 ### JetBrains Plugin
 MetaStackr VCS integration for IntelliJ, PyCharm, WebStorm, and GoLand hiding submodule pointers, with a `git meta status` tool window.
 
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/jetbrains-v1.1.0/jetbrains-1.1.0.zip" data-release-prefix="jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
 <a class="alt-link" href="integrations.html#jetbrains">Details &amp; install guide</a>
 
 ### OpenCode Plugin
 Blocks raw git commands inside submodules, injects `.gitmodules` rules into system prompts, and exposes `metastackr_*` tools directly to agents.
 
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/opencode-v1.0.0/metastackr-opencode.zip" data-release-prefix="opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
 <a class="alt-link" href="integrations.html#opencode">Details &amp; setup guide</a>
 
 ## `git meta` Interactive Terminal 
