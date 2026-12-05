@@ -164,6 +164,7 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 		effectiveMergeMethod = "merge"
 	}
 
+	mergedAnyInWorker := false
 	for batchIdx, batch := range batches {
 		log.Printf("[worker] executing batch %d with %d PRs (merge method: %s)", batchIdx, len(batch), effectiveMergeMethod)
 
@@ -184,6 +185,7 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 				continue
 			}
 
+			mergedAnyInWorker = true
 			wg.Add(1)
 			go func(c db.ChildPR) {
 				defer wg.Done()
@@ -253,7 +255,9 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 		}
 	}
 
-	if vcsClient != nil && metaPR.BranchName != "" {
+	if !mergedAnyInWorker && vcs.ArePointersAligned(ctx, metaPR.ID.String()) {
+		log.Printf("[worker] skipping submodule pointer update for %s - already aligned in current event", metaRepoName)
+	} else if vcsClient != nil && metaPR.BranchName != "" {
 		var pointerUpdates []vcs.SubmodulePointerUpdate
 		for _, child := range metaPR.ChildPRs {
 			if child.HeadSHA != "" {

@@ -174,6 +174,32 @@ func TestGitLabClient_UpdateSubmodulePointersOnBranch_FiltersNonDirectSubmodules
 	}, 0); err != nil {
 		t.Fatalf("expected nil on already-aligned GitLab 400 response, got %v", err)
 	}
+
+	// Verify non-404 error fetching .gitmodules/raw returns an error and does not fall back to PUT
+	putCalls := 0
+	gmErrServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/repository/files/.gitmodules/raw") {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":"upstream failure"}`))
+			return
+		}
+		if strings.Contains(r.URL.Path, "/repository/submodules/") && r.Method == http.MethodPut {
+			putCalls++
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer gmErrServer.Close()
+
+	clientGmErr := NewGitLabClient("test_token", "webhook_secret")
+	clientGmErr.baseURL = gmErrServer.URL
+	if err := clientGmErr.UpdateSubmodulePointersOnBranch(context.Background(), "org/root", "feat-1", []vcs.SubmodulePointerUpdate{
+		{SubmodulePath: "packages/sub-a/libs/nested", SubmoduleRepo: "org/sub-a-nested", NewCommitSHA: "nested_sha"},
+	}, 0); err == nil {
+		t.Fatalf("expected error when .gitmodules/raw returns HTTP 500, got nil")
+	}
+	if putCalls != 0 {
+		t.Fatalf("expected 0 PUT submodule calls when .gitmodules/raw fails, got %d", putCalls)
+	}
 }
 
 type nestedTreeMockVCS struct {

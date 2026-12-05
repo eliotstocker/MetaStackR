@@ -179,9 +179,26 @@ class BrowserDriver {
         await this.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
     }
 
+    async recoverFromGitLabRateLimit() {
+        if(this.provider !== 'gitlab') {
+            return;
+        }
+        for(let attempt = 0; attempt < 4; attempt++) {
+            const text = await this.page.locator('body').innerText().catch(() => '');
+            if(text.indexOf('Rate limit exceeded') < 0) {
+                return;
+            }
+            this.reporter.log('browser', `GitLab web rate limit page detected; waiting 20s before reload (attempt ${attempt + 1}/4)`);
+            await vcs.sleep(20000);
+            await this.page.reload({waitUntil: 'domcontentloaded', timeout: 30000});
+            await vcs.sleep(1500);
+        }
+    }
+
     async navigate(url) {
         await this.page.goto(url, {waitUntil: 'domcontentloaded', timeout: 30000});
         await vcs.sleep(1200);
+        await this.recoverFromGitLabRateLimit();
         const state = await this._detectAuthState();
         if(state.hitAuthPath || state.hasLoginForm) {
             throw this._buildLoginError('session expired or redirected to login during run', state.currentUrl);
@@ -220,8 +237,15 @@ class BrowserDriver {
                 intervalMs: 3000,
                 label: `native VCS MetaStackr check or comment on ${owner}/${repoName}#${prNumber}`
             });
-            await this.page.reload({waitUntil: 'domcontentloaded'});
-            await this.waitForUiSettled({expectMetaTab: true, expectSidebarCard: true});
+            const bodyText = await this.page.locator('body').innerText().catch(() => '');
+            const lowerBody = bodyText.toLowerCase();
+            const alreadyRendered = lowerBody.indexOf('submodule synchronization') > -1
+                || lowerBody.indexOf('metastackr') > -1;
+            if(!alreadyRendered) {
+                await this.page.reload({waitUntil: 'domcontentloaded'});
+                await this.recoverFromGitLabRateLimit();
+                await this.waitForUiSettled({expectMetaTab: true, expectSidebarCard: true});
+            }
             this.reporter.recordAssertion(
                 `Native VCS UI shows MetaStackr check/comment on ${repoName}#${prNumber}`,
                 true,
@@ -364,6 +388,7 @@ class BrowserDriver {
             link.click()
         ]);
         await vcs.sleep(1500);
+        await this.recoverFromGitLabRateLimit();
         this.reporter.log('browser', `Navigated from MetaStackr matrix into child PR: ${href || this.page.url()}`);
         return this.page.url();
     }
@@ -390,9 +415,17 @@ class BrowserDriver {
             label: `native MetaStackr linkage comment on ${childRepoName}#${childPrNumber}`
         });
 
-        await this.page.reload({waitUntil: 'domcontentloaded'});
-        await vcs.sleep(1200);
-        await this.page.waitForSelector('#metastackr-child-pr-banner', {state: 'visible', timeout: 15000});
+        const childBodyText = await this.page.locator('body').innerText().catch(() => '');
+        const childLower = childBodyText.toLowerCase();
+        const hasCommentOnPage = childLower.indexOf('metastackr child') > -1
+            || childLower.indexOf('managed by parent meta') > -1;
+        const hasSidebarAlready = await this.page.locator('#metastackr-sidebar-card').isVisible().catch(() => false);
+        if(!hasCommentOnPage || !hasSidebarAlready) {
+            await this.page.reload({waitUntil: 'domcontentloaded'});
+            await vcs.sleep(1200);
+            await this.recoverFromGitLabRateLimit();
+            await this.page.waitForSelector('#metastackr-child-pr-banner', {state: 'visible', timeout: 15000});
+        }
 
         const sidebarCard = this.page.locator('#metastackr-sidebar-card');
         await sidebarCard.waitFor({state: 'visible', timeout: 15000});
@@ -493,6 +526,7 @@ class BrowserDriver {
             bannerLink.click()
         ]);
         await vcs.sleep(1500);
+        await this.recoverFromGitLabRateLimit();
         this.reporter.log('browser', `Returned to parent PR via MetaStackr banner: ${this.page.url()}`);
     }
 

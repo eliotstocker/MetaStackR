@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -486,6 +487,33 @@ func (c *GitLabClient) GetGitmodulesEntries(ctx context.Context, repoFullName st
 	return nil, lastErr
 }
 
+func formatGitLabRateLimitHeaders(h http.Header) string {
+	keys := []string{"Ratelimit-Name", "Ratelimit-Observed", "Ratelimit-Limit", "Retry-After"}
+	var parts []string
+	for _, k := range keys {
+		if v := strings.TrimSpace(h.Get(k)); v != "" {
+			parts = append(parts, fmt.Sprintf("%s=%s", k, v))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func retryAfterDuration(h http.Header, fallback time.Duration) time.Duration {
+	if raw := strings.TrimSpace(h.Get("Retry-After")); raw != "" {
+		if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
+			d := time.Duration(secs) * time.Second
+			if d < fallback {
+				return fallback
+			}
+			if d > 3*time.Second {
+				return 3 * time.Second
+			}
+			return d
+		}
+	}
+	return fallback
+}
+
 func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repoFullName string, branchName string, updates []vcs.SubmodulePointerUpdate, installationID int64) error {
 	if len(updates) == 0 {
 		return nil
@@ -494,17 +522,43 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 	// 0. Fetch and parse .gitmodules from parent repo to resolve relative submodule paths
 	gitmodulesURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/files/.gitmodules/raw?ref=%s", c.baseURL, c.projectIDOrPath(repoFullName), url.QueryEscape(branchName))
 	pathMap := make(map[string]string)
-	reqGitmodules, err := http.NewRequestWithContext(ctx, http.MethodGet, gitmodulesURL, nil)
-	if err == nil {
-		c.setAuthHeader(reqGitmodules)
-		if respGitmodules, err := c.httpClient.Do(reqGitmodules); err == nil {
-			if respGitmodules.StatusCode == http.StatusOK {
-				if bodyBytes, err := io.ReadAll(respGitmodules.Body); err == nil {
-					pathMap = ParseGitmodules(string(bodyBytes))
-				}
-			}
-			respGitmodules.Body.Close()
+	gitmodulesNotFound := false
+	for gmAttempt := 0; gmAttempt < 3; gmAttempt++ {
+		reqGitmodules, err := http.NewRequestWithContext(ctx, http.MethodGet, gitmodulesURL, nil)
+		if err != nil {
+			return err
 		}
+		c.setAuthHeader(reqGitmodules)
+		respGitmodules, err := c.httpClient.Do(reqGitmodules)
+		if err != nil {
+			return err
+		}
+		bodyBytes, readErr := io.ReadAll(respGitmodules.Body)
+		gmHeaders := formatGitLabRateLimitHeaders(respGitmodules.Header)
+		statusCode := respGitmodules.StatusCode
+		respGitmodules.Body.Close()
+
+		if statusCode == http.StatusOK && readErr == nil {
+			pathMap = ParseGitmodules(string(bodyBytes))
+			break
+		}
+		if statusCode == http.StatusNotFound {
+			gitmodulesNotFound = true
+			break
+		}
+		if statusCode == http.StatusTooManyRequests && gmAttempt < 2 {
+			waitDur := retryAfterDuration(respGitmodules.Header, time.Duration(gmAttempt+1)*time.Second)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(waitDur):
+			}
+			continue
+		}
+		if gmHeaders != "" {
+			return fmt.Errorf("failed to fetch .gitmodules for %s@%s: HTTP %d (%s) %s", repoFullName, branchName, statusCode, gmHeaders, string(bodyBytes))
+		}
+		return fmt.Errorf("failed to fetch .gitmodules for %s@%s: HTTP %d %s", repoFullName, branchName, statusCode, string(bodyBytes))
 	}
 
 	for _, up := range updates {
@@ -513,7 +567,7 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 			filePath = realPath
 		} else if realPath, ok := pathMap[strings.ToLower(up.SubmodulePath)]; ok && realPath != "" {
 			filePath = realPath
-		} else if len(pathMap) == 0 {
+		} else if gitmodulesNotFound {
 			filePath = up.SubmodulePath
 		}
 		if filePath == "" {
@@ -543,12 +597,13 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 		reqURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/submodules/%s", c.baseURL, c.projectIDOrPath(repoFullName), url.QueryEscape(filePath))
 		var resp *http.Response
 		var doErr error
-		for attempt := 0; attempt < 3; attempt++ {
+		var retryWait time.Duration
+		for attempt := 0; attempt < 4; attempt++ {
 			if attempt > 0 {
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
-				case <-time.After(time.Duration(attempt*1500) * time.Millisecond):
+				case <-time.After(retryWait):
 				}
 			}
 			req, reqErr := http.NewRequestWithContext(ctx, http.MethodPut, reqURL, bytes.NewReader(jsonBytes))
@@ -562,7 +617,8 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 			if doErr != nil {
 				return doErr
 			}
-			if resp.StatusCode == http.StatusTooManyRequests && attempt < 2 {
+			if resp.StatusCode == http.StatusTooManyRequests && attempt < 3 {
+				retryWait = retryAfterDuration(resp.Header, time.Duration(attempt+1)*1500*time.Millisecond)
 				resp.Body.Close()
 				continue
 			}
@@ -571,9 +627,13 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			body, _ := io.ReadAll(resp.Body)
+			rlHeaders := formatGitLabRateLimitHeaders(resp.Header)
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(string(body)), "is already at") {
 				continue
+			}
+			if rlHeaders != "" {
+				return fmt.Errorf("failed to update submodule pointer for %s: HTTP %d (%s) %s", filePath, resp.StatusCode, rlHeaders, string(body))
 			}
 			return fmt.Errorf("failed to update submodule pointer for %s: HTTP %d %s", filePath, resp.StatusCode, string(body))
 		}

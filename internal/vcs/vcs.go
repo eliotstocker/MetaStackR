@@ -27,3 +27,14 @@ type VCSProvider interface {
 	AreRequiredChecksPassing(ctx context.Context, repo string, headSHA string, required []string, installationID int64) (bool, []string, error)
 	HasNonSubmoduleFilesChanged(ctx context.Context, repo string, prNumber int, installationID int64) (bool, error)
 }
+
+type alignedMetaPRKey struct{}
+
+func WithPointersAligned(ctx context.Context, metaPRID string) context.Context {
+	return context.WithValue(ctx, alignedMetaPRKey{}, metaPRID)
+}
+
+func ArePointersAligned(ctx context.Context, metaPRID string) bool {
+	val, _ := ctx.Value(alignedMetaPRKey{}).(string)
+	return val != "" && val == metaPRID
+}

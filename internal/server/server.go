@@ -13,6 +13,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,8 @@ type Server struct {
 	gh            *GitHubClient
 	webhookSecret string
 	reconcileFn   func(ctx context.Context, metaPRID uuid.UUID) error
+	pollMu        sync.Mutex
+	lastPollSync  map[uuid.UUID]time.Time
 }
 
 func NewServer(repo *db.Repository, gh *GitHubClient, webhookSecret string, reconcileFn func(ctx context.Context, metaPRID uuid.UUID) error) *Server {
@@ -343,6 +346,11 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 		}
 
 		if metaPR != nil && metaPR.MetaRepoID == tracked.ID {
+			if (metaPR.Status == "MERGED" || metaPR.Status == "MERGING") && evt.EventType == EventTypePRUpdated {
+				metaPR = nil
+			}
+		}
+		if metaPR != nil && metaPR.MetaRepoID == tracked.ID {
 			if evt.MergedSHA != "" && metaPR.HeadSHA != evt.MergedSHA {
 				metaPR.HeadSHA = evt.MergedSHA
 				_ = s.repo.UpdateMetaPRHeadSHA(ctx, metaPR.ID, evt.MergedSHA)
@@ -490,8 +498,10 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 				instID := resolveInstallationID(evt.InstallationID, trackedMeta.InstallationID)
 				parentVCS := s.VCSForRepo(ctx, trackedMeta.RepoFullName)
 				childVCS := s.VCSForRepo(ctx, child.RepoFullName)
+				isMergeEvent := evt.Merged || evt.EventType == EventTypePRMerged
+				evalCtx := ctx
 				// Server-side Submodule Pointer Alignment on parent meta-repo branch when a submodule PR merges
-				if parentVCS != nil && parentMeta.BranchName != "" {
+				if isMergeEvent && parentVCS != nil && parentMeta.BranchName != "" {
 					var pointerUpdates []vcs.SubmodulePointerUpdate
 					for _, ch := range parentMeta.ChildPRs {
 						if ch.Status == "MERGED" && ch.HeadSHA != "" {
@@ -507,11 +517,12 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 							log.Printf("[pointers] Error updating submodule pointers on branch %s for %s: %v", parentMeta.BranchName, trackedMeta.RepoFullName, err)
 						} else {
 							log.Printf("[pointers] Successfully updated submodule pointers on branch %s for %s", parentMeta.BranchName, trackedMeta.RepoFullName)
+							evalCtx = vcs.WithPointersAligned(ctx, parentMeta.ID.String())
 						}
 					}
 				}
 
-				if parentVCS != nil && parentMeta.PRNumber > 0 {
+				if parentVCS != nil && parentMeta.PRNumber > 0 && (parentMeta.HeadSHA == "" || isMergeEvent) {
 					if fetchedSHA, err := parentVCS.GetPRHeadSHA(ctx, trackedMeta.RepoFullName, parentMeta.PRNumber, instID); err == nil && fetchedSHA != "" {
 						parentMeta.HeadSHA = fetchedSHA
 						_ = s.repo.UpdateMetaPRHeadSHA(ctx, parentMeta.ID, fetchedSHA)
@@ -522,13 +533,13 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 						log.Printf("[checks] Error updating meta check run for %s: %v", trackedMeta.RepoFullName, err)
 					}
 				}
-				if childVCS != nil {
+				if childVCS != nil && !isMergeEvent {
 					_ = childVCS.EnsureChildPRComment(ctx, child.RepoFullName, child.PRNumber, trackedMeta.RepoFullName, parentMeta.PRNumber, parentMeta.BranchName, instID)
 				}
 				if parentVCS != nil {
 					_ = parentVCS.EnsureRootPRComment(ctx, trackedMeta.RepoFullName, parentMeta.PRNumber, parentMeta, instID)
 				}
-				s.evaluateMetaPRReadiness(ctx, parentMeta)
+				s.evaluateMetaPRReadiness(evalCtx, parentMeta)
 			}
 		}
 	}
@@ -632,6 +643,14 @@ func (s *Server) discoverSubmoduleTree(ctx context.Context, rootRepo string, bra
 }
 
 func (s *Server) autoSynthesizeChildPRs(ctx context.Context, metaPR *db.MetaPR, evt *NormalizedEvent) {
+	existingByRepo := make(map[string]db.ChildPR, len(metaPR.ChildPRs))
+	for _, ch := range metaPR.ChildPRs {
+		existingByRepo[strings.ToLower(ch.RepoFullName)] = ch
+	}
+	if evt != nil && evt.EventType == EventTypePRUpdated && len(evt.ChangedFiles) == 0 && len(existingByRepo) > 0 {
+		return
+	}
+
 	log.Printf("[synthesis] Auto-synthesizing child PRs for Meta PR %d", metaPR.PRNumber)
 	tracked, _ := s.repo.GetTrackedRepoByID(ctx, metaPR.MetaRepoID)
 	parentRepoName := ""
@@ -690,7 +709,9 @@ func (s *Server) autoSynthesizeChildPRs(ctx context.Context, metaPR *db.MetaPR, 
 						DepthLevel:    desc.Depth,
 					}
 					_ = s.repo.UpsertChildPR(ctx, childPR)
-					_ = trVCS.EnsureChildPRComment(ctx, desc.RepoFullName, cPRNum, parentRepoName, metaPR.PRNumber, metaPR.BranchName, instID)
+					if existing, ok := existingByRepo[strings.ToLower(desc.RepoFullName)]; !ok || existing.PRNumber != cPRNum {
+						_ = trVCS.EnsureChildPRComment(ctx, desc.RepoFullName, cPRNum, parentRepoName, metaPR.PRNumber, metaPR.BranchName, instID)
+					}
 				}
 			}
 		} else if allTracked, err := s.repo.ListTrackedRepos(ctx); err == nil {
@@ -719,7 +740,9 @@ func (s *Server) autoSynthesizeChildPRs(ctx context.Context, metaPR *db.MetaPR, 
 								DepthLevel:    idx,
 							}
 							_ = s.repo.UpsertChildPR(ctx, childPR)
-							_ = trVCS.EnsureChildPRComment(ctx, tr.RepoFullName, cPRNum, parentRepoName, metaPR.PRNumber, metaPR.BranchName, instID)
+							if existing, ok := existingByRepo[strings.ToLower(tr.RepoFullName)]; !ok || existing.PRNumber != cPRNum {
+								_ = trVCS.EnsureChildPRComment(ctx, tr.RepoFullName, cPRNum, parentRepoName, metaPR.PRNumber, metaPR.BranchName, instID)
+							}
 						}
 					}
 				}
@@ -879,25 +902,38 @@ func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
 				metaPR.ChildPRs = updatedChildren
 				needsSignalSync = true
 			}
-		} else if metaPR.Status != "MERGED" {
-			hasChanged := false
-			for i, child := range metaPR.ChildPRs {
-				if child.Status == "OPEN" && child.PRNumber > 0 {
-					childVCS := s.VCSForRepo(r.Context(), child.RepoFullName)
-					if childVCS != nil {
-						instID := resolveInstallationID(0, tracked.InstallationID)
-						_, _, merged, err := childVCS.GetOpenPRForBranch(r.Context(), child.RepoFullName, metaPR.BranchName, instID)
-						if err == nil && merged {
-							metaPR.ChildPRs[i].Status = "MERGED"
-							_ = s.repo.UpdateChildPRStatus(r.Context(), child.ID, "MERGED", child.HeadSHA)
-							hasChanged = true
+		} else if metaPR.Status != "MERGED" && metaPR.Status != "MERGING" {
+			shouldPollVCS := false
+			s.pollMu.Lock()
+			if s.lastPollSync == nil {
+				s.lastPollSync = make(map[uuid.UUID]time.Time)
+			}
+			if last, ok := s.lastPollSync[metaPR.ID]; !ok || time.Since(last) >= 15*time.Second {
+				s.lastPollSync[metaPR.ID] = time.Now()
+				shouldPollVCS = true
+			}
+			s.pollMu.Unlock()
+
+			if shouldPollVCS {
+				hasChanged := false
+				for i, child := range metaPR.ChildPRs {
+					if child.Status == "OPEN" && child.PRNumber > 0 {
+						childVCS := s.VCSForRepo(r.Context(), child.RepoFullName)
+						if childVCS != nil {
+							instID := resolveInstallationID(0, tracked.InstallationID)
+							_, _, merged, err := childVCS.GetOpenPRForBranch(r.Context(), child.RepoFullName, metaPR.BranchName, instID)
+							if err == nil && merged {
+								metaPR.ChildPRs[i].Status = "MERGED"
+								_ = s.repo.UpdateChildPRStatus(r.Context(), child.ID, "MERGED", child.HeadSHA)
+								hasChanged = true
+							}
 						}
 					}
 				}
-			}
-			if hasChanged {
-				needsSignalSync = true
-				s.evaluateMetaPRReadiness(r.Context(), metaPR)
+				if hasChanged {
+					needsSignalSync = true
+					s.evaluateMetaPRReadiness(r.Context(), metaPR)
+				}
 			}
 		}
 
