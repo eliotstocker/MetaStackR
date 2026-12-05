@@ -48,19 +48,12 @@ code --install-extension metastackr-vscode.vsix
 
 Install after downloading via **Settings/Preferences > Plugins > Gear icon > Install Plugin from Disk...** and pick the downloaded `.zip`.
 
-<h3 id="opencode">OpenCode</h3>
+<h3 id="openidea">OpenIDEA</h3>
 
-- Lightweight, zero-build server-side plugin that works across OpenCode TUI, Desktop, Web, and editor sidebars with no extra UI clutter.
-- Blocks raw mutating `git` commands (`checkout`, `switch`, `commit`, `push`, `rebase`, `merge`) inside submodule directories via `tool.execute.before`, while leaving read-only `git status`/`git diff` and `git meta` untouched.
-- Reads `.gitmodules` and injects your submodule map plus MetaStackr workflow rules into the system prompt automatically, and exposes `metastackr_*` tools wrapping `git-meta --json`.
+- Sandboxed WebAssembly component plugin for OpenIDEA (`openidea:plugin` API 1.4+) that only activates in repos initialized with MetaStackr.
+- Enforces coordinated commits via a `submodule-guard` before-commit check (`git meta commit`), puts a **MetaStackr: Commit** button above OpenIDEA's commit box, and exposes `Push` and `Sync` commands.
+- Exposes `status`, `commit`, `push`, `checkout`, and `sync` tools through OpenIDEA's built-in MCP server for AI coding agents, plus a bottom **MetaStackr** tool window backed by `git meta status --json`.
 
-{{include:snippets/integrations-opencode-cta.html}}
+{{include:snippets/integrations-openidea-cta.html}}
 
-Unzip `metastackr-opencode.zip` into `.opencode/plugins/metastackr` (or `~/.config/opencode/plugins/metastackr`) and register it in `opencode.json`:
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugin": ["./.opencode/plugins/metastackr"]
-}
-```
+Install after downloading via **Settings > Plugins > Gear icon > Install Plugin from Package File...** and pick `metastackr-openidea.oiplugin`.

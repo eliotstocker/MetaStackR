@@ -173,21 +173,17 @@
   <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a>
 </div>
 <p>Install after downloading via <strong>Settings/Preferences > Plugins > Gear icon > Install Plugin from Disk...</strong> and pick the downloaded <code>.zip</code>.</p>
-<h3 id="opencode">OpenCode</h3>
+<h3 id="openidea">OpenIDEA</h3>
 <ul>
-<li>Lightweight, zero-build server-side plugin that works across OpenCode TUI, Desktop, Web, and editor sidebars with no extra UI clutter.</li>
-<li>Blocks raw mutating <code>git</code> commands (<code>checkout</code>, <code>switch</code>, <code>commit</code>, <code>push</code>, <code>rebase</code>, <code>merge</code>) inside submodule directories via <code>tool.execute.before</code>, while leaving read-only <code>git status</code>/<code>git diff</code> and <code>git meta</code> untouched.</li>
-<li>Reads <code>.gitmodules</code> and injects your submodule map plus MetaStackr workflow rules into the system prompt automatically, and exposes <code>metastackr_*</code> tools wrapping <code>git-meta --json</code>.</li>
+<li>Sandboxed WebAssembly component plugin for OpenIDEA (<code>openidea:plugin</code> API 1.4+) that only activates in repos initialized with MetaStackr.</li>
+<li>Enforces coordinated commits via a <code>submodule-guard</code> before-commit check (<code>git meta commit</code>), puts a <strong>MetaStackr: Commit</strong> button above OpenIDEA's commit box, and exposes <code>Push</code> and <code>Sync</code> commands.</li>
+<li>Exposes <code>status</code>, <code>commit</code>, <code>push</code>, <code>checkout</code>, and <code>sync</code> tools through OpenIDEA's built-in MCP server for AI coding agents, plus a bottom <strong>MetaStackr</strong> tool window backed by <code>git meta status --json</code>.</li>
 </ul>
 <div class="recommended-cta">
-  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases/download/opencode-v1.0.0/metastackr-opencode.zip" data-release-prefix="opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
-  <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">View source on GitHub</a>
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackR/releases" data-release-prefix="openidea-v" target="_blank" rel="noopener">Download Latest .oiplugin</a>
+  <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/openidea" target="_blank" rel="noopener">View source on GitHub</a>
 </div>
-<p>Unzip <code>metastackr-opencode.zip</code> into <code>.opencode/plugins/metastackr</code> (or <code>~/.config/opencode/plugins/metastackr</code>) and register it in <code>opencode.json</code>:</p>
-<pre><code class="language-json">{
-  &quot;$schema&quot;: &quot;https://opencode.ai/config.json&quot;,
-  &quot;plugin&quot;: [&quot;./.opencode/plugins/metastackr&quot;]
-}</code></pre>
+<p>Install after downloading via <strong>Settings > Plugins > Gear icon > Install Plugin from Package File...</strong> and pick <code>metastackr-openidea.oiplugin</code>.</p>
 </section>
 </main>
 

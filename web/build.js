@@ -32,7 +32,7 @@ const assetBuilders = {
     'vscode-v': () => 'metastackr-vscode.vsix',
     'chrome-v': () => 'metastackr-chrome.zip',
     'jetbrains-v': tag => `jetbrains-${tag.replace('jetbrains-v', '')}.zip`,
-    'opencode-v': () => 'metastackr-opencode.zip'
+    'openidea-v': () => 'metastackr-openidea.oiplugin'
 };
 const resolvedReleaseUrls = {};
 

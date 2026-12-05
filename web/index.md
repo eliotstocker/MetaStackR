@@ -72,7 +72,7 @@ Only looks at branch names, PR states, and commit SHAs by default. Your actual s
 
 ## IDE, Browser & Agent Extensions {#extensions}
 
-Integrate MetaStackr into Chrome, VS Code, JetBrains IDEs, and OpenCode. See the [Integrations guide](integrations.html) for details and setup.
+Integrate MetaStackr into Chrome, VS Code, JetBrains IDEs, and OpenIDEA. See the [Integrations guide](integrations.html) for details and setup.
 
 :::features
 ### Chrome Extension
@@ -93,11 +93,11 @@ MetaStackr VCS integration for IntelliJ, PyCharm, WebStorm, and GoLand hiding su
 <div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases" data-release-prefix="jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
 <a class="alt-link" href="integrations.html#jetbrains">Details &amp; install guide</a>
 
-### OpenCode Plugin
-Blocks raw git commands inside submodules, injects `.gitmodules` rules into system prompts, and exposes `metastackr_*` tools directly to agents.
+### OpenIDEA Plugin
+Native WebAssembly plugin with a before-commit submodule guard, built-in MCP tools for agents, and a `MetaStackr` status tool window.
 
-<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases" data-release-prefix="opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
-<a class="alt-link" href="integrations.html#opencode">Details &amp; setup guide</a>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases" data-release-prefix="openidea-v" target="_blank" rel="noopener">Download Latest .oiplugin</a></div>
+<a class="alt-link" href="integrations.html#openidea">Details &amp; install guide</a>
 :::
 
 ## `git meta` Interactive Terminal {#cli}
