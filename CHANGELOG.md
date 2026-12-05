@@ -1,3 +1,16 @@
+# [1.7.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.6.0...core-v1.7.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* **gitlab:** cut API burst and duplicate updates ([ceac71a](https://github.com/eliotstocker/MetaStackR/commit/ceac71ae9652db281b99e3914f3782b9b9ba7e89))
+* **gitlab:** harden cascade merge and E2E ([1c9791a](https://github.com/eliotstocker/MetaStackR/commit/1c9791ad685b71e3f7ef7f7340c788f0cf362929))
+
+
+### Features
+
+* **core:** add nested submodule cascade, tests, and E2E suite ([f6cddd8](https://github.com/eliotstocker/MetaStackR/commit/f6cddd844a4781feba4966d586deaa831a57721c))
+
 # [1.6.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.5.0...core-v1.6.0) (2026-08-16)
 
 
