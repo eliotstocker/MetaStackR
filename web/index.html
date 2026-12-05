@@ -196,9 +196,9 @@
           <span class="ctrl-dot dot-min"></span>
           <span class="ctrl-dot dot-max"></span>
         </div>
-        <div class="window-title">
+      <div class="window-title">
           <span class="win-icon">💻</span>
-          <span>dev@metastackr — git meta CLI</span>
+          <span>dev@metastackr - metastore-root</span>
         </div>
       </div>
       <div class="window-body">
@@ -215,13 +215,12 @@
         </div>
         <div class="window-title">
           <span class="win-icon">🐙</span>
-          <span>GitHub — Pull Request #1 &amp; MetaStackr Matrix</span>
+          <span>GitHub - metastore-root #1 &amp; MetaStackr Matrix</span>
         </div>
       </div>
       <div class="window-body">
         <video id="sync-video-github" muted playsinline loop class="demo-video" preload="auto">
           <source src="assets/demo-github.webm" type="video/webm">
-          <source src="assets/demo-github.mp4" type="video/mp4">
         </video>
       </div>
     </div>
@@ -235,13 +234,12 @@
         </div>
         <div class="window-title">
           <span class="win-icon">🦊</span>
-          <span>GitLab — Merge Request !1 &amp; MetaStackr Sync</span>
+          <span>GitLab - metastore-root !1 &amp; MetaStackr Sync</span>
         </div>
       </div>
       <div class="window-body">
         <video id="sync-video-gitlab" muted playsinline loop class="demo-video" preload="auto">
           <source src="assets/demo-gitlab.webm" type="video/webm">
-          <source src="assets/demo-gitlab.mp4" type="video/mp4">
         </video>
       </div>
     </div>
@@ -308,17 +306,20 @@
     let currentFocus = 'terminal';
     let autoDirectorEnabled = true;
     let playbackSpeed = 1.0;
-    let masterDuration = 60.0;
+    let masterDuration = 156.0;
     let isScrubbing = false;
     let syncInterval = null;
     let lastCueIndex = -1;
+    let prevTime = 0;
+    let cueHideTimer = null;
 
     const demoCues = [
-      { time: 0, target: 'terminal', text: 'Terminal: Submodule changes, drift detection, bottom-up push & PR creation' },
-      { time: 52, target: 'github', text: 'Browser: Inspecting Submodule Diffs, MetaStackr Matrix & Merging Child PR #1' },
-      { time: 85, target: 'terminal', text: 'Terminal & Browser: Live tracking & merging Child PR #2 via CLI' },
-      { time: 110, target: 'github', text: 'Browser: All Child PRs Merged → Cascade Auto-Merge completes' },
-      { time: 130, target: 'terminal', text: 'Terminal: git meta checkout main & git meta sync aligns submodules' }
+      { time: 0, target: 'terminal', text: 'Terminal: Edit submodules, detect drift, push bottom-up & open linked PRs' },
+      { time: 46, target: 'github', text: 'GitHub: MetaStackr Matrix, Auto-Merge Policy Rules & Child PR #1 merge' },
+      { time: 86, target: 'terminal', text: 'Terminal: Live status (orders merged) & CLI merge of Child PR #2' },
+      { time: 116, target: 'github', text: 'GitHub: All children merged, Root PR #1 auto-cascade merges' },
+      { time: 130, target: 'gitlab', text: 'GitLab: Identical metastore-root !1 matrix & cascade merge on GitLab' },
+      { time: 142, target: 'terminal', text: 'Terminal: git meta checkout main & git meta sync aligns all pointers' }
     ];
 
     function formatTime(sec) {
@@ -328,15 +329,18 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    function createAsciinema(startAt = 0, playAfter = false) {
+      if (!asciinemaEl) return;
+      asciinemaEl.innerHTML = '';
+      try {
+        asciinemaPlayer = AsciinemaPlayer.create('assets/demo-github.cast', asciinemaEl, {
+          autoPlay: playAfter, loop: true, controls: false, speed: playbackSpeed, startAt, fit: 'both', terminalFontFamily: 'var(--font-mono)'
+        });
+      } catch (e) {}
+    }
+
     function initAllPlayers() {
-      if (asciinemaEl) {
-        asciinemaEl.innerHTML = '';
-        try {
-          asciinemaPlayer = AsciinemaPlayer.create('assets/demo-github.cast', asciinemaEl, {
-            autoPlay: false, loop: true, controls: false, speed: playbackSpeed, fit: 'both', terminalFontFamily: 'var(--font-mono)'
-          });
-        } catch (e) {}
-      }
+      createAsciinema(0, false);
       if (vGH) {
         vGH.playbackRate = playbackSpeed;
         vGH.addEventListener('loadedmetadata', () => {
@@ -347,7 +351,9 @@
       if (vGL) {
         vGL.playbackRate = playbackSpeed;
         vGL.addEventListener('loadedmetadata', () => {
-          if (vGL.duration && !isNaN(vGL.duration)) masterDuration = Math.max(masterDuration, vGL.duration);
+          if ((!vGH || !vGH.duration || isNaN(vGH.duration)) && vGL.duration && !isNaN(vGL.duration)) {
+            masterDuration = vGL.duration;
+          }
         });
         vGL.load();
       }
@@ -373,25 +379,71 @@
     if (playBtn) playBtn.addEventListener('click', () => setPlayingState(!isPlaying));
 
     function seekAll(targetSeconds) {
-      if (vGH) vGH.currentTime = targetSeconds;
-      if (vGL) vGL.currentTime = targetSeconds;
-      if (asciinemaPlayer && asciinemaPlayer.seek) asciinemaPlayer.seek(targetSeconds);
+      const clamped = Math.max(0, Math.min(masterDuration || 156, targetSeconds));
+      if (vGH) vGH.currentTime = clamped;
+      if (vGL) vGL.currentTime = clamped;
+      if (asciinemaPlayer && asciinemaPlayer.seek) asciinemaPlayer.seek(clamped);
+      prevTime = clamped;
+      lastCueIndex = -1;
+    }
+
+    if (scrubber) {
+      scrubber.addEventListener('input', () => {
+        isScrubbing = true;
+        const target = (parseFloat(scrubber.value) / 100) * (masterDuration || 156);
+        if (timeDisplay) timeDisplay.textContent = `${formatTime(target)} / ${formatTime(masterDuration)}`;
+      });
+      scrubber.addEventListener('change', () => {
+        const target = (parseFloat(scrubber.value) / 100) * (masterDuration || 156);
+        seekAll(target);
+        isScrubbing = false;
+      });
+    }
+
+    if (speedSelect) {
+      speedSelect.addEventListener('change', () => {
+        const nextSpeed = parseFloat(speedSelect.value) || 1.0;
+        playbackSpeed = nextSpeed;
+        const curTime = vGH ? (vGH.currentTime || 0) : prevTime;
+        if (vGH) vGH.playbackRate = playbackSpeed;
+        if (vGL) vGL.playbackRate = playbackSpeed;
+        createAsciinema(curTime, isPlaying);
+      });
+    }
+
+    function showCue(cue, idx) {
+      lastCueIndex = idx;
+      focusWindow(cue.target, false);
+      if (cueText) cueText.textContent = cue.text;
+      if (cueToast) {
+        cueToast.classList.add('visible');
+        if (cueHideTimer) clearTimeout(cueHideTimer);
+        cueHideTimer = setTimeout(() => cueToast.classList.remove('visible'), 4000);
+      }
     }
 
     function startMasterSyncLoop() {
       if (syncInterval) clearInterval(syncInterval);
-      syncInterval = setInterval(() => {
+      syncInterval = setInterval(async () => {
         const ghTime = vGH ? (vGH.currentTime || 0) : 0;
         const glTime = vGL ? (vGL.currentTime || 0) : 0;
         let aTime = ghTime;
         if (asciinemaPlayer && asciinemaPlayer.getCurrentTime) {
-          const t = asciinemaPlayer.getCurrentTime();
-          if (typeof t === 'number' && !isNaN(t)) aTime = t;
+          try {
+            const rawT = await Promise.resolve(asciinemaPlayer.getCurrentTime());
+            if (typeof rawT === 'number' && !isNaN(rawT)) aTime = rawT;
+          } catch (e) {}
         }
         const curTime = ghTime || glTime || aTime;
-        if (isPlaying) {
+
+        if (isPlaying && curTime < prevTime - 1) {
+          seekAll(0);
+        }
+        prevTime = curTime;
+
+        if (isPlaying && !isScrubbing) {
           if (vGL && Math.abs(glTime - ghTime) > 0.35) vGL.currentTime = ghTime;
-          if (asciinemaPlayer && asciinemaPlayer.seek && Math.abs(aTime - ghTime) > 0.35) asciinemaPlayer.seek(ghTime);
+          if (asciinemaPlayer && asciinemaPlayer.seek && Math.abs(aTime - ghTime) > 0.45) asciinemaPlayer.seek(ghTime);
         }
         if (!isScrubbing && scrubber) scrubber.value = masterDuration > 0 ? (curTime / masterDuration) * 100 : 0;
         if (timeDisplay) timeDisplay.textContent = `${formatTime(curTime)} / ${formatTime(masterDuration)}`;
@@ -400,13 +452,7 @@
           for (let i = demoCues.length - 1; i >= 0; i--) {
             if (curTime >= demoCues[i].time) {
               if (lastCueIndex !== i) {
-                lastCueIndex = i;
-                focusWindow(demoCues[i].target, false);
-                if (cueText) cueText.textContent = demoCues[i].text;
-                if (cueToast) {
-                  cueToast.classList.add('visible');
-                  setTimeout(() => cueToast.classList.remove('visible'), 4000);
-                }
+                showCue(demoCues[i], i);
               }
               break;
             }
@@ -498,53 +544,62 @@
 
 <section id="features">
 <h2>Features</h2>
-<p>Built for high-concurrency multi-repository engineering teams.</p>
+<p>The boring plumbing that makes submodules stop hurting.</p>
 <div class="features">
 <div class="feature">
-<h3>Optimistic Concurrency Control</h3>
-<p>Reconciliation loops enforce strict <code>lock_version</code> validation to eliminate race conditions during high-volume webhook deliveries.</p>
+<h3>No Race Conditions</h3>
+<p>Webhooks show up out of order and in bursts. MetaStackr tracks versions properly so parallel merges don't step on each other.</p>
 </div>
 <div class="feature">
-<h3>Topological DAG Resolution</h3>
-<p>Evaluates multi-repo dependency graphs in real time, determining optimal merge order and aborting immediately if a circular dependency is detected.</p>
+<h3>Merges in the Right Order</h3>
+<p>Works out which submodules depend on which, merges them bottom-up, and stops straight away if you've accidentally made a loop.</p>
 </div>
 <div class="feature">
-<h3>Fault-Tolerant Saga Protocol</h3>
-<p>Executes merges topologically in parallel depth batches, halting safely on conflicts without force-reverting base branches.</p>
+<h3>Fails Cleanly on Conflicts</h3>
+<p>If one repo hits a merge conflict mid-cascade, everything pauses where it is. No mystery force-pushes, no half-reverted <code>main</code> branches.</p>
 </div>
 <div class="feature">
-<h3>Unified Checks Matrix</h3>
-<p>Consolidates submodule approvals, branch pointer alignments, and CI statuses into a single GitHub Check Run named <code>meta-repo/sync</code>.</p>
+<h3>One Check to Watch</h3>
+<p>Bundles all your submodule approvals, pointer updates, and CI results into a single <code>meta-repo/sync</code> check on the root PR.</p>
 </div>
 <div class="feature">
-<h3>Proactive Git Hooks</h3>
-<p>Installs <code>post-checkout</code> and <code>pre-commit</code> hooks in <code>.git/hooks</code> to verify submodule branch alignment and alert on detached HEAD states locally.</p>
+<h3>Local Guardrails</h3>
+<p>Drops <code>post-checkout</code> and <code>pre-commit</code> hooks into <code>.git/hooks</code> to warn you when branches drift or a submodule ends up in detached HEAD.</p>
 </div>
 <div class="feature">
-<h3>Zero-Trust Privacy</h3>
-<p>Operates strictly on Git metadata (branch names and commit SHAs) by default without pulling or storing your source code on remote servers.</p>
+<h3>Doesn't Touch Your Code</h3>
+<p>Only looks at branch names, PR states, and commit SHAs by default. Your actual source code never gets pulled onto our servers.</p>
 </div>
 </div>
 </section>
 
 <section id="extensions">
-<h2>IDE & Browser Extensions</h2>
-<p>Integrate MetaStackr directly into your browser, VS Code, and JetBrains IDEs.</p>
+<h2>IDE, Browser & Agent Extensions</h2>
+<p>Integrate MetaStackr directly into Chrome, VS Code, JetBrains IDEs, and OpenCode.</p>
 <div class="features">
 <div class="feature">
 <h3>Chrome Extension</h3>
 <p>Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.</p>
-<p><strong>Status: Available</strong> | <a href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj">Install from Chrome Web Store</a> · <a href="https://github.com/eliotstocker/MetaStackr/releases">GitHub Releases</a></p>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">Install from Chrome Web Store</a></div>
+<p><a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">Or download latest ZIP from GitHub Releases</a></p>
 </div>
 <div class="feature">
 <h3>VS Code Extension</h3>
 <p>Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.</p>
-<p><strong>Status: Available</strong> | <a href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode">View Extension</a></p>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
+<p><a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode" target="_blank" rel="noopener">View source on GitHub</a></p>
 </div>
 <div class="feature">
 <h3>JetBrains Plugin</h3>
 <p>Dedicated MetaStackr Tool Window for IntelliJ IDEA, PyCharm, WebStorm, and GoLand with multi-repo drift tracking, atomic commits, and VCS checkin interception.</p>
-<p><strong>Status: Available</strong> | <a href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains">View Plugin</a></p>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<p><a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a></p>
+</div>
+<div class="feature">
+<h3>OpenCode Plugin</h3>
+<p>Blocks raw git commands inside submodules, injects MetaStackr rules into system prompts, and exposes <code>metastackr_*</code> tools directly to OpenCode agents.</p>
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<p><a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">Setup guide &amp; source</a></p>
 </div>
 </div>
 </section>

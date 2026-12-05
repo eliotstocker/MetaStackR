@@ -20,9 +20,9 @@ gh auth status
 glab auth status
 ```
 
-## 2. Connect Your Platform {#connect-platform}
+## 2. Connect Your Platform (One-Time Setup) {#connect-platform}
 
-Connect the platform that hosts your repositories (you only need **one** — connect both only if you manage repos across both):
+This is a one-time setup per account or organization, not something you need to run per repo. Run `git meta connect` for the platform hosting your repos (only connect both if you use both):
 
 ```bash
 # Auto-detect from the current repo, or specify github / gitlab directly:
@@ -31,17 +31,13 @@ git meta connect github
 git meta connect gitlab
 ```
 
-Or open the link directly in your browser:
+{{include:snippets/getting-started-connect-alt.html}}
 
-- **GitHub:** [Install the MetaStackr GitHub App](https://github.com/apps/metastackr) on your account or organization and grant access to your meta-repository and its submodules.
-- **GitLab:** [Connect GitLab via OAuth](https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository) so `git meta init` can register project webhooks and run cascade merges.
+## 3. Install the Chrome Extension (Optional, Recommended) {#chrome-extension}
 
-## 3. Install the Chrome Extension {#chrome-extension}
+This step is optional (the CLI and cascade merges work fine without it), but highly recommended. The **MetaStackr Chrome Extension** adds a dedicated **MetaStackr** submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners right inside GitHub Pull Requests and GitLab Merge Requests.
 
-The **MetaStackr Chrome Extension** adds a dedicated **MetaStackr** submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners directly inside GitHub Pull Requests and GitLab Merge Requests.
-
-- **Chrome Web Store:** [Install MetaStackr from the Chrome Web Store](https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj)
-- **Manual / Releases ZIP:** [Download `metastackr-chrome.zip` from GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases) *(alternative if you want to load unpacked via `chrome://extensions` → **Developer mode** → **Load unpacked**)*
+{{include:snippets/getting-started-chrome.html}}
 
 ## 4. Initialize & Ship Your First Stacked PR {#first-pr}
 

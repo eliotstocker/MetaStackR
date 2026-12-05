@@ -77,12 +77,14 @@ async function verifyVideo(serverPort, videoRelPath, label) {
   console.log(`  ⏱️ Duration: ${duration.toFixed(2)}s`);
 
   const milestones = [
-    { time: 10, name: 'act1_terminal_edits' },
-    { time: 60, name: 'act2_root_diffs' },
-    { time: 76, name: 'act2_child_merge' },
-    { time: 92, name: 'act3_sub2_cli_merge' },
-    { time: 115, name: 'act4_matrix_all_merged' },
-    { time: 140, name: 'act5_terminal_sync' }
+    { time: 15, name: 'act1_terminal' },
+    { time: 55, name: 'act2_matrix_open' },
+    { time: 61, name: 'act2_policy_rules' },
+    { time: 76, name: 'act2_child1_merged' },
+    { time: 101, name: 'act3_child2_merged' },
+    { time: 134, name: 'act4_matrix_merged' },
+    { time: 139, name: 'act4_root_merged_overview' },
+    { time: 152, name: 'act5_main_repo' }
   ];
 
   const outDir = path.resolve(__dirname, '..', 'scratch', 'video-frames', label);
@@ -111,7 +113,7 @@ async function verifyVideo(serverPort, videoRelPath, label) {
 }
 
 async function main() {
-  const rootDir = path.resolve(__dirname, '..', 'demo-output');
+  const rootDir = path.resolve(__dirname, '..', 'web', 'assets');
   const server = await createVideoServer(rootDir, 9876);
   console.log('⚡ Local Video Server running on :9876');
 

@@ -122,26 +122,45 @@ glab auth status</code></pre>
 </section>
 
 <section id="connect-platform">
-<h2>2. Connect Your Platform</h2>
-<p>Connect the platform that hosts your repositories (you only need <strong>one</strong> — connect both only if you manage repos across both):</p>
+<h2>2. Connect Your Platform (One-Time Setup)</h2>
+<p>This is a one-time setup per account or organization, not something you need to run per repo. Run <code>git meta connect</code> for the platform hosting your repos (only connect both if you use both):</p>
 <pre><code class="language-bash"># Auto-detect from the current repo, or specify github / gitlab directly:
 git meta connect
 git meta connect github
 git meta connect gitlab</code></pre>
-<p>Or open the link directly in your browser:</p>
-<ul>
-<li><strong>GitHub:</strong> <a href="https://github.com/apps/metastackr">Install the MetaStackr GitHub App</a> on your account or organization and grant access to your meta-repository and its submodules.</li>
-<li><strong>GitLab:</strong> <a href="https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository">Connect GitLab via OAuth</a> so <code>git meta init</code> can register project webhooks and run cascade merges.</li>
-</ul>
+<details class="alt-method">
+  <summary>Alternative: connect directly in your browser</summary>
+  <div class="alt-method__body">
+    <ul>
+      <li><strong>GitHub:</strong> <a href="https://github.com/apps/metastackr" target="_blank" rel="noopener">Install the MetaStackr GitHub App</a> on your account or organization and grant access to your meta-repository and its submodules.</li>
+      <li><strong>GitLab:</strong> <a href="https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&amp;redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&amp;response_type=code&amp;scope=api+read_repository+write_repository" target="_blank" rel="noopener">Connect GitLab via OAuth</a> so <code>git meta init</code> can register project webhooks and run cascade merges.</li>
+    </ul>
+  </div>
+</details>
 </section>
 
 <section id="chrome-extension">
-<h2>3. Install the Chrome Extension</h2>
-<p>The <strong>MetaStackr Chrome Extension</strong> adds a dedicated <strong>MetaStackr</strong> submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners directly inside GitHub Pull Requests and GitLab Merge Requests.</p>
-<ul>
-<li><strong>Chrome Web Store:</strong> <a href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj">Install MetaStackr from the Chrome Web Store</a></li>
-<li><strong>Manual / Releases ZIP:</strong> <a href="https://github.com/eliotstocker/MetaStackr/releases">Download undefined from GitHub Releases</a> <em>(alternative if you want to load unpacked via <code>chrome://extensions</code> → <strong>Developer mode</strong> → <strong>Load unpacked</strong>)</em></li>
-</ul>
+<h2>3. Install the Chrome Extension (Optional, Recommended)</h2>
+<p>This step is optional (the CLI and cascade merges work fine without it), but highly recommended. The <strong>MetaStackr Chrome Extension</strong> adds a dedicated <strong>MetaStackr</strong> submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners right inside GitHub Pull Requests and GitLab Merge Requests.</p>
+<div class="recommended-cta">
+  <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5"/>
+      <circle cx="8" cy="8" r="2.5"/>
+      <line x1="8" y1="5.5" x2="14.1" y2="5.5"/>
+      <line x1="5.84" y1="9.25" x2="2.78" y2="3.95"/>
+      <line x1="10.16" y1="9.25" x2="7.1" y2="14.55"/>
+    </svg>
+    Install from Chrome Web Store
+  </a>
+</div>
+
+<details class="alt-method">
+  <summary>Alternative: install unpacked from GitHub Releases</summary>
+  <div class="alt-method__body">
+    <p>Download <code>metastackr-chrome.zip</code> from <a href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">GitHub Releases</a>, unzip it, and load it via <code>chrome://extensions</code> with Developer mode enabled.</p>
+  </div>
+</details>
 </section>
 
 <section id="first-pr">

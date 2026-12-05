@@ -55,9 +55,9 @@
           <span class="ctrl-dot dot-min"></span>
           <span class="ctrl-dot dot-max"></span>
         </div>
-        <div class="window-title">
+      <div class="window-title">
           <span class="win-icon">💻</span>
-          <span>dev@metastackr — git meta CLI</span>
+          <span>dev@metastackr - metastore-root</span>
         </div>
       </div>
       <div class="window-body">
@@ -74,13 +74,12 @@
         </div>
         <div class="window-title">
           <span class="win-icon">🐙</span>
-          <span>GitHub — Pull Request #1 &amp; MetaStackr Matrix</span>
+          <span>GitHub - metastore-root #1 &amp; MetaStackr Matrix</span>
         </div>
       </div>
       <div class="window-body">
         <video id="sync-video-github" muted playsinline loop class="demo-video" preload="auto">
           <source src="assets/demo-github.webm" type="video/webm">
-          <source src="assets/demo-github.mp4" type="video/mp4">
         </video>
       </div>
     </div>
@@ -94,13 +93,12 @@
         </div>
         <div class="window-title">
           <span class="win-icon">🦊</span>
-          <span>GitLab — Merge Request !1 &amp; MetaStackr Sync</span>
+          <span>GitLab - metastore-root !1 &amp; MetaStackr Sync</span>
         </div>
       </div>
       <div class="window-body">
         <video id="sync-video-gitlab" muted playsinline loop class="demo-video" preload="auto">
           <source src="assets/demo-gitlab.webm" type="video/webm">
-          <source src="assets/demo-gitlab.mp4" type="video/mp4">
         </video>
       </div>
     </div>
@@ -167,17 +165,20 @@
     let currentFocus = 'terminal';
     let autoDirectorEnabled = true;
     let playbackSpeed = 1.0;
-    let masterDuration = 60.0;
+    let masterDuration = 156.0;
     let isScrubbing = false;
     let syncInterval = null;
     let lastCueIndex = -1;
+    let prevTime = 0;
+    let cueHideTimer = null;
 
     const demoCues = [
-      { time: 0, target: 'terminal', text: 'Terminal: Submodule changes, drift detection, bottom-up push & PR creation' },
-      { time: 52, target: 'github', text: 'Browser: Inspecting Submodule Diffs, MetaStackr Matrix & Merging Child PR #1' },
-      { time: 85, target: 'terminal', text: 'Terminal & Browser: Live tracking & merging Child PR #2 via CLI' },
-      { time: 110, target: 'github', text: 'Browser: All Child PRs Merged → Cascade Auto-Merge completes' },
-      { time: 130, target: 'terminal', text: 'Terminal: git meta checkout main & git meta sync aligns submodules' }
+      { time: 0, target: 'terminal', text: 'Terminal: Edit submodules, detect drift, push bottom-up & open linked PRs' },
+      { time: 46, target: 'github', text: 'GitHub: MetaStackr Matrix, Auto-Merge Policy Rules & Child PR #1 merge' },
+      { time: 86, target: 'terminal', text: 'Terminal: Live status (orders merged) & CLI merge of Child PR #2' },
+      { time: 116, target: 'github', text: 'GitHub: All children merged, Root PR #1 auto-cascade merges' },
+      { time: 130, target: 'gitlab', text: 'GitLab: Identical metastore-root !1 matrix & cascade merge on GitLab' },
+      { time: 142, target: 'terminal', text: 'Terminal: git meta checkout main & git meta sync aligns all pointers' }
     ];
 
     function formatTime(sec) {
@@ -187,15 +188,18 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    function createAsciinema(startAt = 0, playAfter = false) {
+      if (!asciinemaEl) return;
+      asciinemaEl.innerHTML = '';
+      try {
+        asciinemaPlayer = AsciinemaPlayer.create('assets/demo-github.cast', asciinemaEl, {
+          autoPlay: playAfter, loop: true, controls: false, speed: playbackSpeed, startAt, fit: 'both', terminalFontFamily: 'var(--font-mono)'
+        });
+      } catch (e) {}
+    }
+
     function initAllPlayers() {
-      if (asciinemaEl) {
-        asciinemaEl.innerHTML = '';
-        try {
-          asciinemaPlayer = AsciinemaPlayer.create('assets/demo-github.cast', asciinemaEl, {
-            autoPlay: false, loop: true, controls: false, speed: playbackSpeed, fit: 'both', terminalFontFamily: 'var(--font-mono)'
-          });
-        } catch (e) {}
-      }
+      createAsciinema(0, false);
       if (vGH) {
         vGH.playbackRate = playbackSpeed;
         vGH.addEventListener('loadedmetadata', () => {
@@ -206,7 +210,9 @@
       if (vGL) {
         vGL.playbackRate = playbackSpeed;
         vGL.addEventListener('loadedmetadata', () => {
-          if (vGL.duration && !isNaN(vGL.duration)) masterDuration = Math.max(masterDuration, vGL.duration);
+          if ((!vGH || !vGH.duration || isNaN(vGH.duration)) && vGL.duration && !isNaN(vGL.duration)) {
+            masterDuration = vGL.duration;
+          }
         });
         vGL.load();
       }
@@ -232,25 +238,71 @@
     if (playBtn) playBtn.addEventListener('click', () => setPlayingState(!isPlaying));
 
     function seekAll(targetSeconds) {
-      if (vGH) vGH.currentTime = targetSeconds;
-      if (vGL) vGL.currentTime = targetSeconds;
-      if (asciinemaPlayer && asciinemaPlayer.seek) asciinemaPlayer.seek(targetSeconds);
+      const clamped = Math.max(0, Math.min(masterDuration || 156, targetSeconds));
+      if (vGH) vGH.currentTime = clamped;
+      if (vGL) vGL.currentTime = clamped;
+      if (asciinemaPlayer && asciinemaPlayer.seek) asciinemaPlayer.seek(clamped);
+      prevTime = clamped;
+      lastCueIndex = -1;
+    }
+
+    if (scrubber) {
+      scrubber.addEventListener('input', () => {
+        isScrubbing = true;
+        const target = (parseFloat(scrubber.value) / 100) * (masterDuration || 156);
+        if (timeDisplay) timeDisplay.textContent = `${formatTime(target)} / ${formatTime(masterDuration)}`;
+      });
+      scrubber.addEventListener('change', () => {
+        const target = (parseFloat(scrubber.value) / 100) * (masterDuration || 156);
+        seekAll(target);
+        isScrubbing = false;
+      });
+    }
+
+    if (speedSelect) {
+      speedSelect.addEventListener('change', () => {
+        const nextSpeed = parseFloat(speedSelect.value) || 1.0;
+        playbackSpeed = nextSpeed;
+        const curTime = vGH ? (vGH.currentTime || 0) : prevTime;
+        if (vGH) vGH.playbackRate = playbackSpeed;
+        if (vGL) vGL.playbackRate = playbackSpeed;
+        createAsciinema(curTime, isPlaying);
+      });
+    }
+
+    function showCue(cue, idx) {
+      lastCueIndex = idx;
+      focusWindow(cue.target, false);
+      if (cueText) cueText.textContent = cue.text;
+      if (cueToast) {
+        cueToast.classList.add('visible');
+        if (cueHideTimer) clearTimeout(cueHideTimer);
+        cueHideTimer = setTimeout(() => cueToast.classList.remove('visible'), 4000);
+      }
     }
 
     function startMasterSyncLoop() {
       if (syncInterval) clearInterval(syncInterval);
-      syncInterval = setInterval(() => {
+      syncInterval = setInterval(async () => {
         const ghTime = vGH ? (vGH.currentTime || 0) : 0;
         const glTime = vGL ? (vGL.currentTime || 0) : 0;
         let aTime = ghTime;
         if (asciinemaPlayer && asciinemaPlayer.getCurrentTime) {
-          const t = asciinemaPlayer.getCurrentTime();
-          if (typeof t === 'number' && !isNaN(t)) aTime = t;
+          try {
+            const rawT = await Promise.resolve(asciinemaPlayer.getCurrentTime());
+            if (typeof rawT === 'number' && !isNaN(rawT)) aTime = rawT;
+          } catch (e) {}
         }
         const curTime = ghTime || glTime || aTime;
-        if (isPlaying) {
+
+        if (isPlaying && curTime < prevTime - 1) {
+          seekAll(0);
+        }
+        prevTime = curTime;
+
+        if (isPlaying && !isScrubbing) {
           if (vGL && Math.abs(glTime - ghTime) > 0.35) vGL.currentTime = ghTime;
-          if (asciinemaPlayer && asciinemaPlayer.seek && Math.abs(aTime - ghTime) > 0.35) asciinemaPlayer.seek(ghTime);
+          if (asciinemaPlayer && asciinemaPlayer.seek && Math.abs(aTime - ghTime) > 0.45) asciinemaPlayer.seek(ghTime);
         }
         if (!isScrubbing && scrubber) scrubber.value = masterDuration > 0 ? (curTime / masterDuration) * 100 : 0;
         if (timeDisplay) timeDisplay.textContent = `${formatTime(curTime)} / ${formatTime(masterDuration)}`;
@@ -259,13 +311,7 @@
           for (let i = demoCues.length - 1; i >= 0; i--) {
             if (curTime >= demoCues[i].time) {
               if (lastCueIndex !== i) {
-                lastCueIndex = i;
-                focusWindow(demoCues[i].target, false);
-                if (cueText) cueText.textContent = demoCues[i].text;
-                if (cueToast) {
-                  cueToast.classList.add('visible');
-                  setTimeout(() => cueToast.classList.remove('visible'), 4000);
-                }
+                showCue(demoCues[i], i);
               }
               break;
             }

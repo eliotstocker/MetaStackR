@@ -48,47 +48,56 @@ The difference between traditional manual Git submodule pain and MetaStackr auto
 
 ## Features {#features}
 
-Built for high-concurrency multi-repository engineering teams.
+The boring plumbing that makes submodules stop hurting.
 
 :::features
-### Optimistic Concurrency Control
-Reconciliation loops enforce strict `lock_version` validation to eliminate race conditions during high-volume webhook deliveries.
+### No Race Conditions
+Webhooks show up out of order and in bursts. MetaStackr tracks versions properly so parallel merges don't step on each other.
 
-### Topological DAG Resolution
-Evaluates multi-repo dependency graphs in real time, determining optimal merge order and aborting immediately if a circular dependency is detected.
+### Merges in the Right Order
+Works out which submodules depend on which, merges them bottom-up, and stops straight away if you've accidentally made a loop.
 
-### Fault-Tolerant Saga Protocol
-Executes merges topologically in parallel depth batches, halting safely on conflicts without force-reverting base branches.
+### Fails Cleanly on Conflicts
+If one repo hits a merge conflict mid-cascade, everything pauses where it is. No mystery force-pushes, no half-reverted `main` branches.
 
-### Unified Checks Matrix
-Consolidates submodule approvals, branch pointer alignments, and CI statuses into a single GitHub Check Run named `meta-repo/sync`.
+### One Check to Watch
+Bundles all your submodule approvals, pointer updates, and CI results into a single `meta-repo/sync` check on the root PR.
 
-### Proactive Git Hooks
-Installs `post-checkout` and `pre-commit` hooks in `.git/hooks` to verify submodule branch alignment and alert on detached HEAD states locally.
+### Local Guardrails
+Drops `post-checkout` and `pre-commit` hooks into `.git/hooks` to warn you when branches drift or a submodule ends up in detached HEAD.
 
-### Zero-Trust Privacy
-Operates strictly on Git metadata (branch names and commit SHAs) by default without pulling or storing your source code on remote servers.
+### Doesn't Touch Your Code
+Only looks at branch names, PR states, and commit SHAs by default. Your actual source code never gets pulled onto our servers.
 :::
 
-## IDE & Browser Extensions {#extensions}
+## IDE, Browser & Agent Extensions {#extensions}
 
-Integrate MetaStackr directly into your browser, VS Code, and JetBrains IDEs.
+Integrate MetaStackr directly into Chrome, VS Code, JetBrains IDEs, and OpenCode.
 
 :::features
 ### Chrome Extension
 Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.
 
-**Status: Available** | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj) · [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases)
+<div class="recommended-cta"><a class="btn btn-primary" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">Install from Chrome Web Store</a></div>
+<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">Or download latest ZIP from GitHub Releases</a>
 
 ### VS Code Extension
 Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.
 
-**Status: Available** | [View Extension](https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode)
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
+<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode" target="_blank" rel="noopener">View source on GitHub</a>
 
 ### JetBrains Plugin
 Dedicated MetaStackr Tool Window for IntelliJ IDEA, PyCharm, WebStorm, and GoLand with multi-repo drift tracking, atomic commits, and VCS checkin interception.
 
-**Status: Available** | [View Plugin](https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains)
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a>
+
+### OpenCode Plugin
+Blocks raw git commands inside submodules, injects MetaStackr rules into system prompts, and exposes `metastackr_*` tools directly to OpenCode agents.
+
+<div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
+<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">Setup guide &amp; source</a>
 :::
 
 ## `git meta` Interactive Terminal {#cli}
