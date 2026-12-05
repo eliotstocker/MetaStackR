@@ -72,32 +72,32 @@ Only looks at branch names, PR states, and commit SHAs by default. Your actual s
 
 ## IDE, Browser & Agent Extensions {#extensions}
 
-Integrate MetaStackr directly into Chrome, VS Code, JetBrains IDEs, and OpenCode.
+Integrate MetaStackr into Chrome, VS Code, JetBrains IDEs, and OpenCode. See the [Integrations guide](integrations.html) for details and setup.
 
 :::features
 ### Chrome Extension
-Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.
+Native PR matrix tab, real-time submodule synchronization status, and auto-merge policy toggles directly on GitHub and GitLab.
 
 <div class="recommended-cta"><a class="btn btn-primary" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">Install from Chrome Web Store</a></div>
-<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">Or download latest ZIP from GitHub Releases</a>
+<a class="alt-link" href="integrations.html#chrome">How it works &amp; ZIP download</a>
 
 ### VS Code Extension
-Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.
+One flat Source Control list hiding raw submodules, Language Model Tools for AI agents, and an optional `MetaStackr Status` pane.
 
 <div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a></div>
-<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode" target="_blank" rel="noopener">View source on GitHub</a>
+<a class="alt-link" href="integrations.html#vscode">Details &amp; install guide</a>
 
 ### JetBrains Plugin
-Dedicated MetaStackr Tool Window for IntelliJ IDEA, PyCharm, WebStorm, and GoLand with multi-repo drift tracking, atomic commits, and VCS checkin interception.
+MetaStackr VCS integration for IntelliJ, PyCharm, WebStorm, and GoLand hiding submodule pointers, with a `git meta status` tool window.
 
 <div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
-<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a>
+<a class="alt-link" href="integrations.html#jetbrains">Details &amp; install guide</a>
 
 ### OpenCode Plugin
-Blocks raw git commands inside submodules, injects MetaStackr rules into system prompts, and exposes `metastackr_*` tools directly to OpenCode agents.
+Blocks raw git commands inside submodules, injects `.gitmodules` rules into system prompts, and exposes `metastackr_*` tools directly to agents.
 
 <div class="recommended-cta"><a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a></div>
-<a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">Setup guide &amp; source</a>
+<a class="alt-link" href="integrations.html#opencode">Details &amp; setup guide</a>
 :::
 
 ## `git meta` Interactive Terminal {#cli}

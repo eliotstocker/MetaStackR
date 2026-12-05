@@ -14,6 +14,7 @@
   "nav": [
     { "label": "Getting Started", "href": "/getting-started.html" },
     { "label": "How It Works", "href": "/#flow" },
+    { "label": "Integrations", "href": "/integrations.html" },
     { "label": "CLI", "href": "/#cli" },
     { "label": "GitHub", "href": "https://github.com/eliotstocker/MetaStackr", "external": true }
   ]

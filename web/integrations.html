@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>metastackr — meta-repo orchestration platform</title>
+  <meta name="description" content="An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
+  <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
+  <meta name="llms" content="/llms.txt" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "metastackr",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "All",
+  "description": "An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine.",
+  "url": "https://metastac.kr",
+  "documentation": "https://metastac.kr/llms.txt"
+}
+  </script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="wordmark">metastackr</a>
+    <nav>
+      <a href="/getting-started.html">Getting Started</a>
+      <a href="/#flow">How It Works</a>
+      <a href="/integrations.html">Integrations</a>
+      <a href="/#cli">CLI</a>
+      <a href="https://github.com/eliotstocker/MetaStackr" target="_blank" rel="noopener">GitHub</a>
+          <button type="button" id="nav-install-trigger" class="nav-install-trigger" popovertarget="nav-install-popover">Install <span class="nav-install-caret" aria-hidden="true">▾</span></button>
+<div id="nav-install-popover" popover="auto" class="nav-install-popover">
+  <a class="nav-install-item nav-install-item--github" href="https://github.com/apps/metastackr" target="_blank" rel="noopener">
+    <svg class="nav-install-item__icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+    </svg>
+    <span class="nav-install-item__body">
+      <span class="nav-install-item__title">GitHub App</span>
+      <span class="nav-install-item__sub">Auto-sync GitHub PRs</span>
+    </span>
+  </a>
+  <a class="nav-install-item nav-install-item--gitlab" href="https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository" target="_blank" rel="noopener">
+    <svg class="nav-install-item__icon" viewBox="3.5 5 13 10" width="16" height="16" fill="currentColor" aria-hidden="true">
+      <path d="M15.97 9.058l-.872-2.684a.426.426 0 00-.81-.005l-.893 2.748H6.598L5.705 6.369a.426.426 0 00-.81.005L4.023 9.058a.426.426 0 00.154.475l5.526 4.015a.426.426 0 00.502 0l5.526-4.015a.426.426 0 00.154-.475z"/>
+    </svg>
+    <span class="nav-install-item__body">
+      <span class="nav-install-item__title">GitLab OAuth</span>
+      <span class="nav-install-item__sub">Connect GitLab MRs</span>
+    </span>
+  </a>
+  <a class="nav-install-item nav-install-item--chrome" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">
+    <svg class="nav-install-item__icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5"/>
+      <circle cx="8" cy="8" r="2.5"/>
+      <line x1="8" y1="5.5" x2="14.1" y2="5.5"/>
+      <line x1="5.84" y1="9.25" x2="2.78" y2="3.95"/>
+      <line x1="10.16" y1="9.25" x2="7.1" y2="14.55"/>
+    </svg>
+    <span class="nav-install-item__body">
+      <span class="nav-install-item__title">Chrome Extension</span>
+      <span class="nav-install-item__sub">PR &amp; MR UI overlay</span>
+    </span>
+  </a>
+</div>
+<script type="module">
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
+  }
+  const trigger = document.getElementById('nav-install-trigger');
+  const panel = document.getElementById('nav-install-popover');
+  if (trigger && panel && !CSS.supports('position-area: block-end')) {
+    const positionPanel = () => {
+      const rect = trigger.getBoundingClientRect();
+      const panelW = panel.offsetWidth || 240;
+      const maxLeft = Math.max(12, window.innerWidth - panelW - 12);
+      const left = Math.min(maxLeft, Math.max(12, rect.right - panelW));
+      panel.style.left = `${left}px`;
+      panel.style.top = `${Math.round(rect.bottom + 8)}px`;
+    };
+    panel.addEventListener('toggle', (event) => {
+      if (event.newState === 'open') {
+        requestAnimationFrame(positionPanel);
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (panel.matches(':popover-open')) {
+        positionPanel();
+      }
+    });
+  }
+</script>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+<h1>Integrations</h1>
+<p>The <code>git-meta</code> CLI and backend cascade merges work completely fine on their own. Every integration below is optional, and IDE extensions stay completely out of the way in plain Git repos where MetaStackr isn't enabled.</p>
+</section>
+
+<section id="chrome">
+<h2>Chrome Extension</h2>
+<p>Optional, though highly recommended if you review PRs and MRs in the browser. It plugs right into <strong>GitHub Pull Requests</strong> and <strong>GitLab Merge Requests</strong> so you don't have to click between 5 separate tabs to work out what's ready.</p>
+<p>What you get:</p>
+<ul>
+<li>A dedicated <strong>MetaStackr</strong> tab on the root PR/MR showing the live submodule PR matrix, review approvals, and CI status.</li>
+<li>Interactive <strong>Auto-Merge Policy</strong> toggles right inside the PR/MR view (such as auto-merging when all child PRs pass, and requiring child PRs only when submodules changed).</li>
+<li>Quick parent/child navigation banners so jumping between the meta-repo PR and any child submodule PR takes one click.</li>
+</ul>
+<div class="recommended-cta">
+  <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj" target="_blank" rel="noopener">
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5"/>
+      <circle cx="8" cy="8" r="2.5"/>
+      <line x1="8" y1="5.5" x2="14.1" y2="5.5"/>
+      <line x1="5.84" y1="9.25" x2="2.78" y2="3.95"/>
+      <line x1="10.16" y1="9.25" x2="7.1" y2="14.55"/>
+    </svg>
+    Install from Chrome Web Store
+  </a>
+</div>
+
+<details class="alt-method">
+  <summary>Alternative: install unpacked from GitHub Releases</summary>
+  <div class="alt-method__body">
+    <p>Download <code>metastackr-chrome.zip</code> from <a href="https://github.com/eliotstocker/MetaStackr/releases?q=chrome-v" target="_blank" rel="noopener">GitHub Releases</a>, unzip it, and load it via <code>chrome://extensions</code> with Developer mode enabled.</p>
+  </div>
+</details>
+</section>
+
+<section id="ide">
+<h2>IDE & Agent Extensions</h2>
+<p>All of our editor integrations stick to three simple jobs, and only wake up inside repositories initialized with MetaStackr:</p>
+<ol class="step-list">
+<li><strong>Hide submodules completely:</strong> Flatten every modified file across the root repo and all submodules into a single change list (no raw submodule pointer diffs), and route commit, push, checkout, and sync through <code>git meta</code>.</li>
+<li><strong>Guide AI coding agents:</strong> Feed <code>git meta</code> tools and submodule rules into agentic workflows so AI assistants don't break pointers with raw <code>git checkout</code> or <code>git commit</code> inside submodules.</li>
+<li><strong>Optional status pane:</strong> Check your current branch, local drift, Meta PR, and child PR state via <code>git meta status</code> without leaving the editor.</li>
+</ol>
+<p><strong>Prerequisite:</strong> Install <a href="getting-started.html#cli-install">git-meta</a> and make sure it's on your <code>PATH</code>.</p>
+<h3 id="vscode">VS Code</h3>
+<ul>
+<li>Disables VS Code's built-in Git UI in initialized MetaStackr workspaces so you only see one clean Source Control list (no duplicate Git views, no submodule pointer rows).</li>
+<li>Registers 5 VS Code Language Model Tools (<code>metastackr_status</code>, <code>metastackr_commit</code>, <code>metastackr_push</code>, <code>metastackr_checkout</code>, and <code>metastackr_sync</code>) for Copilot Agent mode and compatible assistants.</li>
+<li>Adds a collapsible <strong>MetaStackr Status</strong> view in the Source Control sidebar powered by <code>git meta status --json</code>.</li>
+</ul>
+<div class="recommended-cta">
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v" target="_blank" rel="noopener">Download Latest .vsix</a>
+  <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/vscode" target="_blank" rel="noopener">View source on GitHub</a>
+</div>
+<p>Install after downloading:</p>
+<pre><code class="language-bash">code --install-extension metastackr-vscode.vsix</code></pre>
+<h3 id="jetbrains">JetBrains IDEs</h3>
+<ul>
+<li>Works across IntelliJ IDEA, PyCharm, WebStorm, GoLand, and other JetBrains IDEs.</li>
+<li>Switches the project VCS mapping to <strong>MetaStackr</strong> in initialized repos, intercepts accidental uncoordinated commits, hides raw submodule pointer noise, and routes commits, pushes, checkouts, and syncs through <code>git meta</code>.</li>
+<li>Adds an optional bottom <strong>MetaStackr</strong> tool window showing active branch, Meta PR, and submodule status from <code>git meta status --json</code>.</li>
+<li>For AI assistants in JetBrains IDEs, initialize your repo with <code>git meta init</code> so <code>AGENTS.md</code> sits in the project root.</li>
+</ul>
+<div class="recommended-cta">
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
+  <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/jetbrains" target="_blank" rel="noopener">View source on GitHub</a>
+</div>
+<p>Install after downloading via <strong>Settings/Preferences > Plugins > Gear icon > Install Plugin from Disk...</strong> and pick the downloaded <code>.zip</code>.</p>
+<h3 id="opencode">OpenCode</h3>
+<ul>
+<li>Lightweight, zero-build server-side plugin that works across OpenCode TUI, Desktop, Web, and editor sidebars with no extra UI clutter.</li>
+<li>Blocks raw mutating <code>git</code> commands (<code>checkout</code>, <code>switch</code>, <code>commit</code>, <code>push</code>, <code>rebase</code>, <code>merge</code>) inside submodule directories via <code>tool.execute.before</code>, while leaving read-only <code>git status</code>/<code>git diff</code> and <code>git meta</code> untouched.</li>
+<li>Reads <code>.gitmodules</code> and injects your submodule map plus MetaStackr workflow rules into the system prompt automatically, and exposes <code>metastackr_*</code> tools wrapping <code>git-meta --json</code>.</li>
+</ul>
+<div class="recommended-cta">
+  <a class="btn btn-primary" href="https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v" target="_blank" rel="noopener">Download Latest Plugin .zip</a>
+  <a class="alt-link" href="https://github.com/eliotstocker/MetaStackr/tree/main/extensions/opencode" target="_blank" rel="noopener">View source on GitHub</a>
+</div>
+<p>Unzip <code>metastackr-opencode.zip</code> into <code>.opencode/plugins/metastackr</code> (or <code>~/.config/opencode/plugins/metastackr</code>) and register it in <code>opencode.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;$schema&quot;: &quot;https://opencode.ai/config.json&quot;,
+  &quot;plugin&quot;: [&quot;./.opencode/plugins/metastackr&quot;]
+}</code></pre>
+</section>
+</main>
+
+<footer>
+  <p>MIT licensed · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/eliotstocker/MetaStackr">github.com/eliotstocker/MetaStackr</a> · <button type="button" class="footer-apps-btn" popovertarget="stackr-apps-popover">Other Apps ▴</button></p>
+  <div id="stackr-apps-popover" popover="auto" class="stackr-apps-popover">
+    <div class="stackr-apps-header">*stac.kr suite</div>
+    <div class="stackr-apps-list">
+      <a href="https://vibestac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #ff6ec7, #ffa500)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibestac.kr</span>
+          <span class="stackr-app-desc">One-command local dev stack & MCP server</span>
+        </span>
+      </a>
+      <a href="https://metastac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #00FF88, #FACC15)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">metastac.kr</span>
+          <span class="stackr-app-desc">Stacked PRs & multi-repo git orchestration</span>
+        </span>
+      </a>
+      <a href="https://vibebac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #6366f1, #06b6d4)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibebac.kr</span>
+          <span class="stackr-app-desc">Instant zero-config backend for AI agents</span>
+        </span>
+      </a>
+      <a href="https://deploystac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #a855f7, #f43f5e)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">deploystac.kr</span>
+          <span class="stackr-app-desc">Lightweight GitOps promotion dashboard</span>
+        </span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  function copyInstallPill(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (!el.dataset.orig) el.dataset.orig = el.innerText;
+      el.classList.add('copied');
+      el.innerText = 'Copied to clipboard';
+      setTimeout(() => {
+        el.innerText = el.dataset.orig;
+        el.classList.remove('copied');
+      }, 1400);
+    });
+  }
+  function copyPromptBox(btn) {
+    const box = btn.closest('.agent-prompt-box');
+    const pre = box ? box.querySelector('.agent-prompt-content') : null;
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.innerText;
+      btn.innerText = 'Copied';
+      setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
+  function selectTab(btn) {
+    const root = btn.closest('.tabs');
+    if (!root) return;
+    const targetId = btn.getAttribute('aria-controls');
+    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+      const b = item.querySelector('.tabs__btn');
+      const active = b === btn;
+      item.classList.toggle('active', active);
+      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  (function initAsciiGlitch() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const logo = document.querySelector('.ascii-logo');
+    if (!logo) return;
+
+    const rawLines = logo.textContent.split('\n');
+    const maxLen = Math.max(...rawLines.map((l) => l.length));
+    const baseLines = rawLines.map((l) => l.padEnd(maxLen, ' '));
+    const baseText = baseLines.join('\n');
+    logo.textContent = baseText;
+
+    const GLITCH_CHARS = '_|/\\[]=-~:;+*#░▒▓';
+
+    function renderCorruptedFrame(intensity = 1) {
+      // Pick 1 or 2 localized horizontal windows (8 to 18 columns wide)
+      const nextLines = baseLines.map((line) => line.split(''));
+      const numPatches = Math.random() < 0.45 ? 2 : 1;
+
+      for (let p = 0; p < numPatches; p++) {
+        const sliceWidth = 8 + Math.floor(Math.random() * 12 * intensity);
+        const sliceStart = Math.floor(Math.random() * Math.max(1, maxLen - sliceWidth));
+        const sliceEnd = Math.min(maxLen, sliceStart + sliceWidth);
+        const shearRow = Math.floor(Math.random() * baseLines.length);
+        const shearShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+
+        baseLines.forEach((line, r) => {
+          // Analogue horizontal scanline shear on the chosen row within/around the slice
+          if (r === shearRow) {
+            for (let c = Math.max(0, sliceStart - 2); c < Math.min(maxLen, sliceEnd + 2); c++) {
+              const srcCol = c - shearShift;
+              nextLines[r][c] = (srcCol >= 0 && srcCol < maxLen) ? line[srcCol] : ' ';
+            }
+          }
+
+          // Localized character static corruption inside the slice
+          for (let c = sliceStart; c < sliceEnd; c++) {
+            const orig = nextLines[r][c];
+            const isInk = orig !== ' ';
+            const prob = isInk ? 0.55 * intensity : 0.14 * intensity;
+            if (Math.random() < prob) {
+              nextLines[r][c] = (isInk && Math.random() < 0.22)
+                ? ' '
+                : GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+            }
+          }
+        });
+      }
+
+      logo.textContent = nextLines.map((chars) => chars.join('')).join('\n');
+    }
+
+    function triggerBurst(intensity = 1) {
+      const frames = 3 + Math.floor(Math.random() * 4);
+      let step = 0;
+
+      function tick() {
+        if (step < frames) {
+          // Occasional brief clean frame mid-burst like an analogue sync recovery
+          if (step > 0 && Math.random() < 0.2) {
+            logo.textContent = baseText;
+          } else {
+            renderCorruptedFrame(intensity);
+          }
+          step++;
+          setTimeout(tick, 45 + Math.random() * 45);
+        } else {
+          logo.textContent = baseText;
+        }
+      }
+      tick();
+    }
+
+    function scheduleLoop() {
+      const delay = 6500 + Math.random() * 7500;
+      setTimeout(() => {
+        triggerBurst(1);
+        if (Math.random() < 0.25) {
+          setTimeout(() => triggerBurst(0.7), 180 + Math.random() * 120);
+        }
+        scheduleLoop();
+      }, delay);
+    }
+
+    setTimeout(() => triggerBurst(0.85), 900);
+    scheduleLoop();
+    logo.addEventListener('mouseenter', () => triggerBurst(1.15));
+  })();
+</script>
+</body>
+</html>
