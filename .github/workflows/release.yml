@@ -65,12 +65,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/release.mjs extensions/chrome/.releaserc.json
 
-      - name: Release JetBrains Plugin
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/release.mjs extensions/jetbrains/.releaserc.json
-
       - name: Release OpenCode Plugin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/release.mjs extensions/opencode/.releaserc.json
+
+      - name: Release JetBrains Plugin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release.mjs extensions/jetbrains/.releaserc.json

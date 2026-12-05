@@ -17,7 +17,7 @@ intellij {
     version.set("2023.3.4")
     type.set("IC") // IntelliJ Community Edition
 
-    plugins.set(listOf("git4idea"))
+    plugins.set(listOf("Git4Idea"))
 }
 
 dependencies {
@@ -26,6 +26,15 @@ dependencies {
 }
 
 tasks {
+    withType<JavaCompile> {
+        sourceCompatibility = "17"
+        targetCompatibility = "17"
+    }
+
+    withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
+        kotlinOptions.jvmTarget = "17"
+    }
+
     test {
         useJUnitPlatform()
         finalizedBy(jacocoTestReport)
