@@ -1,4 +1,4 @@
-.PHONY: all build test test-coverage test-unit install clean build-extensions build-chrome build-vscode build-jetbrains
+.PHONY: all build test test-coverage test-unit install clean build-extensions build-chrome build-vscode build-jetbrains build-opencode
 
 PREFIX ?= /usr/local/bin
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "v1.0.0")
@@ -20,7 +20,7 @@ build-release: build
 	GOOS=linux GOARCH=amd64 go build $(LDFLAGS) -o metastackrd-linux-amd64 ./cmd/metastackrd
 	GOOS=linux GOARCH=arm64 go build $(LDFLAGS) -o metastackrd-linux-arm64 ./cmd/metastackrd
 
-build-extensions: build-chrome build-vscode build-jetbrains
+build-extensions: build-chrome build-vscode build-jetbrains build-opencode
 
 build-chrome:
 	@echo "📦 Packaging Chrome Extension..."
@@ -33,6 +33,10 @@ build-vscode:
 build-jetbrains:
 	@echo "📦 Building JetBrains Plugin..."
 	cd extensions/jetbrains && (./gradlew buildPlugin 2>/dev/null || gradle buildPlugin 2>/dev/null || echo "⚠️ Gradle not installed; skipping JetBrains plugin build")
+
+build-opencode:
+	@echo "📦 Packaging OpenCode Plugin..."
+	cd extensions/opencode && zip -r ../../metastackr-opencode.zip package.json index.js lib README.md -x "*.DS_Store"
 
 test:
 	./scripts/test_runner.sh
@@ -52,5 +56,5 @@ install: build
 	@echo "You can now run 'git meta status', 'git meta checkout', 'git meta push', etc."
 
 clean:
-	rm -f git-meta metastackrd metastackr-chrome.zip metastackr-vscode.vsix
+	rm -f git-meta metastackrd metastackr-chrome.zip metastackr-vscode.vsix metastackr-opencode.zip
 

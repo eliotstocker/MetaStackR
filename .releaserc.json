@@ -10,12 +10,8 @@
           { "scope": "vscode", "release": false },
           { "scope": "chrome", "release": false },
           { "scope": "jetbrains", "release": false },
-          { "scope": "web", "release": false },
-          { "type": "feat", "release": "minor" },
-          { "type": "fix", "release": "patch" },
-          { "type": "perf", "release": "patch" },
-          { "type": "refactor", "release": "patch" },
-          { "breaking": true, "release": "major" }
+          { "scope": "opencode", "release": false },
+          { "scope": "web", "release": false }
         ]
       }
     ],
