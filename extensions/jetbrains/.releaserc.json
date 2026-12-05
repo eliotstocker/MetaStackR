@@ -7,18 +7,8 @@
       {
         "preset": "angular",
         "releaseRules": [
-          { "scope": "core", "release": false },
-          { "scope": "cli", "release": false },
-          { "scope": "daemon", "release": false },
-          { "scope": "vscode", "release": false },
-          { "scope": "chrome", "release": false },
-          { "scope": "web", "release": false },
-          { "scope": "jetbrains", "type": "feat", "release": "minor" },
-          { "scope": "jetbrains", "type": "fix", "release": "patch" },
-          { "scope": "jetbrains", "type": "perf", "release": "patch" },
-          { "scope": "jetbrains", "type": "refactor", "release": "patch" },
-          { "scope": "jetbrains", "breaking": true, "release": "major" },
-          { "scope": "jetbrains", "release": "patch" }
+          { "scope": null, "release": false },
+          { "scope": "!(jetbrains)", "release": false }
         ]
       }
     ],
