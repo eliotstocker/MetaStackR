@@ -150,6 +150,30 @@ func TestGitLabClient_UpdateSubmodulePointersOnBranch_FiltersNonDirectSubmodules
 	if len(updatedPaths) != 1 || !strings.HasSuffix(updatedPaths[0], "/submodules/packages/sub-a") {
 		t.Fatalf("expected only packages/sub-a submodule update, got %v", updatedPaths)
 	}
+
+	// Verify idempotent HTTP 400 "is already at" does not fail UpdateSubmodulePointersOnBranch
+	alreadyAtServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/repository/files/.gitmodules/raw") {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("[submodule \"packages/sub-b\"]\n\tpath = packages/sub-b\n\turl = https://gitlab.com/org/sub-b.git\n"))
+			return
+		}
+		if strings.Contains(r.URL.Path, "/repository/submodules/") && r.Method == http.MethodPut {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"message":"The submodule packages/sub-b is already at sub_b_sha"}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer alreadyAtServer.Close()
+
+	clientAlreadyAt := NewGitLabClient("test_token", "webhook_secret")
+	clientAlreadyAt.baseURL = alreadyAtServer.URL
+	if err := clientAlreadyAt.UpdateSubmodulePointersOnBranch(context.Background(), "org/root", "feat-1", []vcs.SubmodulePointerUpdate{
+		{SubmodulePath: "packages/sub-b", SubmoduleRepo: "org/sub-b", NewCommitSHA: "sub_b_sha"},
+	}, 0); err != nil {
+		t.Fatalf("expected nil on already-aligned GitLab 400 response, got %v", err)
+	}
 }
 
 type nestedTreeMockVCS struct {

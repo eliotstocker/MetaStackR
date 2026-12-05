@@ -2,6 +2,7 @@ package gitutils
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -1003,12 +1004,16 @@ func CreatePRs(rootDir string, opts CreatePROptions) ([]PRResult, error) {
 			if vcsType == "gitlab" {
 				// 1. Try glab CLI
 				glArgs := []string{"mr", "create", "--repo", repoName, "--target-branch", baseBranch, "--source-branch", target.branch, "--title", title, "--description", body, "--yes"}
-				glCmd := exec.Command("glab", glArgs...)
+				glCtx, glCancel := context.WithTimeout(context.Background(), 45*time.Second)
+				glCmd := exec.CommandContext(glCtx, "glab", glArgs...)
 				glCmd.Dir = dir
+				glCmd.Env = append(os.Environ(), "NO_PROMPT=1")
 				var glOut bytes.Buffer
 				glCmd.Stdout = &glOut
 
-				if err := glCmd.Run(); err == nil {
+				err := glCmd.Run()
+				glCancel()
+				if err == nil {
 					mrURL := strings.TrimSpace(glOut.String())
 					if mrURL != "" {
 						res.URL = mrURL
@@ -1055,13 +1060,16 @@ func CreatePRs(rootDir string, opts CreatePROptions) ([]PRResult, error) {
 					ghArgs = append(ghArgs, "--draft")
 				}
 
-				ghCmd := exec.Command("gh", ghArgs...)
+				ghCtx, ghCancel := context.WithTimeout(context.Background(), 45*time.Second)
+				ghCmd := exec.CommandContext(ghCtx, "gh", ghArgs...)
 				ghCmd.Dir = dir
 				var ghOut, ghErrOut bytes.Buffer
 				ghCmd.Stdout = &ghOut
 				ghCmd.Stderr = &ghErrOut
 
-				if err := ghCmd.Run(); err == nil {
+				err := ghCmd.Run()
+				ghCancel()
+				if err == nil {
 					prURL := strings.TrimSpace(ghOut.String())
 					if prURL != "" {
 						res.URL = prURL

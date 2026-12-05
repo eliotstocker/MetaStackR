@@ -541,21 +541,40 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 		jsonBytes, _ := json.Marshal(payload)
 
 		reqURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/submodules/%s", c.baseURL, c.projectIDOrPath(repoFullName), url.QueryEscape(filePath))
-		req, err := http.NewRequestWithContext(ctx, http.MethodPut, reqURL, bytes.NewReader(jsonBytes))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("Content-Type", "application/json")
-		c.setAuthHeader(req)
+		var resp *http.Response
+		var doErr error
+		for attempt := 0; attempt < 3; attempt++ {
+			if attempt > 0 {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(time.Duration(attempt*1500) * time.Millisecond):
+				}
+			}
+			req, reqErr := http.NewRequestWithContext(ctx, http.MethodPut, reqURL, bytes.NewReader(jsonBytes))
+			if reqErr != nil {
+				return reqErr
+			}
+			req.Header.Set("Content-Type", "application/json")
+			c.setAuthHeader(req)
 
-		resp, err := c.httpClient.Do(req)
-		if err != nil {
-			return err
+			resp, doErr = c.httpClient.Do(req)
+			if doErr != nil {
+				return doErr
+			}
+			if resp.StatusCode == http.StatusTooManyRequests && attempt < 2 {
+				resp.Body.Close()
+				continue
+			}
+			break
 		}
 
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			body, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
+			if resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(string(body)), "is already at") {
+				continue
+			}
 			return fmt.Errorf("failed to update submodule pointer for %s: HTTP %d %s", filePath, resp.StatusCode, string(body))
 		}
 		resp.Body.Close()
@@ -580,9 +599,29 @@ func (c *GitLabClient) MergePullRequest(ctx context.Context, repoFullName string
 
 	var resp *http.Response
 	var err error
-	for attempt := 0; attempt < 5; attempt++ {
-		if attempt > 0 {
-			time.Sleep(time.Duration(attempt*500) * time.Millisecond)
+	retryBackoffs := []time.Duration{
+		0,
+		1000 * time.Millisecond,
+		1500 * time.Millisecond,
+		2000 * time.Millisecond,
+		2000 * time.Millisecond,
+		2500 * time.Millisecond,
+	}
+	mrGetURL := fmt.Sprintf("%s/api/v4/projects/%s/merge_requests/%d", c.baseURL, c.projectIDOrPath(repoFullName), prNumber)
+	for attempt := 0; attempt < len(retryBackoffs); attempt++ {
+		if retryBackoffs[attempt] > 0 {
+			//trigger GitLab mergeability re-check and wait before retrying
+			if mrReq, mrErr := http.NewRequestWithContext(ctx, http.MethodGet, mrGetURL, nil); mrErr == nil {
+				c.setAuthHeader(mrReq)
+				if mrResp, mrDoErr := c.httpClient.Do(mrReq); mrDoErr == nil {
+					mrResp.Body.Close()
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(retryBackoffs[attempt]):
+			}
 		}
 		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPut, reqURL, bytes.NewReader(jsonBytes))
 		if reqErr != nil {
@@ -598,7 +637,7 @@ func (c *GitLabClient) MergePullRequest(ctx context.Context, repoFullName string
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			break
 		}
-		if (resp.StatusCode == http.StatusConflict || resp.StatusCode == 405 || resp.StatusCode == 422) && attempt < 4 {
+		if (resp.StatusCode == http.StatusConflict || resp.StatusCode == 405 || resp.StatusCode == http.StatusNotAcceptable || resp.StatusCode == 422 || resp.StatusCode == http.StatusTooManyRequests) && attempt < len(retryBackoffs)-1 {
 			resp.Body.Close()
 			continue
 		}
@@ -734,7 +773,7 @@ func (c *GitLabClient) HasNonSubmoduleFilesChanged(ctx context.Context, repoFull
 
 	// 2. Fetch .gitmodules to dynamically resolve all submodule paths
 	pathMap := make(map[string]string)
-	gitmodulesURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/files/.gitmodules/raw", c.baseURL, c.projectIDOrPath(repoFullName))
+	gitmodulesURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/files/.gitmodules/raw?ref=main", c.baseURL, c.projectIDOrPath(repoFullName))
 	reqGitmodules, err := http.NewRequestWithContext(ctx, http.MethodGet, gitmodulesURL, nil)
 	if err == nil {
 		c.setAuthHeader(reqGitmodules)

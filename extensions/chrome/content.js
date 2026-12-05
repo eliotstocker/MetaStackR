@@ -1062,7 +1062,7 @@
   function injectParentSidebarCard(metaPR, repoFullName, prNumber, retryCount = 0) {
     if (document.getElementById('metastackr-sidebar-card')) return;
 
-    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [data-component="sidebar"], .js-issue-sidebar');
+    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [data-component="sidebar"], .js-issue-sidebar, aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner');
     if (!sidebar) {
       if (retryCount < 20) {
         setTimeout(() => injectParentSidebarCard(metaPR, repoFullName, prNumber, retryCount + 1), 150);

@@ -423,17 +423,18 @@ class BrowserDriver {
         const isGitLab = this.provider === 'gitlab';
         if(isGitLab) {
             const mergeBtn = this.page.locator([
-                '[data-testid="merge-button"]',
-                '[data-testid="ready-to-merge-btn"]',
-                '[data-testid="merge-immediately-button"]',
-                'button.qa-merge-button',
-                'button:has-text("Merge")'
+                '[data-testid="merge-button"]:visible',
+                '[data-testid="ready-to-merge-btn"]:visible',
+                '[data-testid="merge-immediately-button"]:visible',
+                'button.qa-merge-button:visible',
+                '.mr-state-widget button:has-text("Merge"):visible',
+                'button:has-text("Merge"):visible'
             ].join(', ')).first();
             await mergeBtn.waitFor({state: 'visible', timeout: 20000});
             await mergeBtn.click();
 
             //handle optional confirmation button if gitlab prompts
-            const confirmBtn = this.page.locator('[data-testid="merge-immediately-button"], button:has-text("Merge immediately")').first();
+            const confirmBtn = this.page.locator('[data-testid="merge-immediately-button"]:visible, button:has-text("Merge immediately"):visible').first();
             if(await confirmBtn.isVisible({timeout: 2000}).catch(() => false)) {
                 await confirmBtn.click();
             }
@@ -499,7 +500,13 @@ class BrowserDriver {
         await vcs.waitForCondition(async () => {
             await this.navigate(prUrl);
             if(this.provider === 'gitlab') {
-                const mergedBadge = await this.page.locator('[data-testid="status-badge"]:has-text("Merged"), .issuable-status-box:has-text("Merged")').first().isVisible().catch(() => false);
+                const mergedBadge = await this.page.locator([
+                    '[data-testid="issuable-status-badge"]:has-text("Merged")',
+                    '[data-testid="status-badge"]:has-text("Merged")',
+                    '.issuable-status-box:has-text("Merged")',
+                    '.gl-badge:has-text("Merged")',
+                    '.mr-state-widget:has-text("Merged")'
+                ].join(', ')).first().isVisible().catch(() => false);
                 return mergedBadge;
             }
             const ghBadge = await this.page.locator([

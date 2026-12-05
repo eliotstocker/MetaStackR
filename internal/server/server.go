@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -794,7 +795,12 @@ func (s *Server) evaluateMetaPRReadiness(ctx context.Context, metaPR *db.MetaPR)
 
 	if metaPR.Status == "OPEN" {
 		log.Printf("[policy] All auto-merge rules passed for Meta PR #%d! Triggering cascade merge.", metaPR.PRNumber)
-		_ = s.repo.UpdateMetaPRStatusWithLock(ctx, metaPR.ID, "MERGING", metaPR.LockVersion)
+		if lockErr := s.repo.UpdateMetaPRStatusWithLock(ctx, metaPR.ID, "MERGING", metaPR.LockVersion); lockErr != nil {
+			if errors.Is(lockErr, db.ErrOptimisticLockConflict) {
+				log.Printf("[policy] Cascade merge already claimed for Meta PR #%d; skipping duplicate trigger.", metaPR.PRNumber)
+				return
+			}
+		}
 
 		if s.reconcileFn != nil {
 			_ = s.reconcileFn(ctx, metaPR.ID)
@@ -859,6 +865,7 @@ func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
 
 	if tracked, trackedErr := s.repo.GetTrackedRepoByID(r.Context(), metaPR.MetaRepoID); trackedErr == nil && tracked != nil {
 		metaPR.MetaRepoFullName = tracked.RepoFullName
+		needsSignalSync := false
 		if len(metaPR.ChildPRs) == 0 {
 			parsedInstID, _ := strconv.ParseInt(tracked.InstallationID, 10, 64)
 			evt := &NormalizedEvent{
@@ -870,8 +877,9 @@ func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
 			s.autoSynthesizeChildPRs(r.Context(), metaPR, evt)
 			if updatedChildren, err := s.repo.GetChildPRsByMetaPRID(r.Context(), metaPR.ID); err == nil && len(updatedChildren) > 0 {
 				metaPR.ChildPRs = updatedChildren
+				needsSignalSync = true
 			}
-		} else {
+		} else if metaPR.Status != "MERGED" {
 			hasChanged := false
 			for i, child := range metaPR.ChildPRs {
 				if child.Status == "OPEN" && child.PRNumber > 0 {
@@ -888,18 +896,21 @@ func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if hasChanged {
+				needsSignalSync = true
 				s.evaluateMetaPRReadiness(r.Context(), metaPR)
 			}
 		}
 
-		vcsClient := s.VCSForRepo(r.Context(), tracked.RepoFullName)
-		if vcsClient != nil {
-			instID := resolveInstallationID(0, tracked.InstallationID)
-			if metaPR.HeadSHA != "" {
-				_ = vcsClient.UpdateMetaCheckRun(r.Context(), tracked.RepoFullName, metaPR.HeadSHA, metaPR, instID)
-			}
-			if metaPR.PRNumber > 0 {
-				_ = vcsClient.EnsureRootPRComment(r.Context(), tracked.RepoFullName, metaPR.PRNumber, metaPR, instID)
+		if needsSignalSync {
+			vcsClient := s.VCSForRepo(r.Context(), tracked.RepoFullName)
+			if vcsClient != nil {
+				instID := resolveInstallationID(0, tracked.InstallationID)
+				if metaPR.HeadSHA != "" {
+					_ = vcsClient.UpdateMetaCheckRun(r.Context(), tracked.RepoFullName, metaPR.HeadSHA, metaPR, instID)
+				}
+				if metaPR.PRNumber > 0 {
+					_ = vcsClient.EnsureRootPRComment(r.Context(), tracked.RepoFullName, metaPR.PRNumber, metaPR, instID)
+				}
 			}
 		}
 	}

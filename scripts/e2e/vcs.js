@@ -4,12 +4,20 @@ const fs = require('fs');
 const path = require('path');
 const {execFileSync, execSync} = require('child_process');
 
-function runExecFile(bin, args, cwd, extraEnv = {}) {
+function sleepSyncMs(ms) {
+    if(ms < 1) {
+        return;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function runExecFileOnce(bin, args, cwd, extraEnv = {}) {
     const start = Date.now();
     try {
         const stdout = execFileSync(bin, args, {
             cwd,
             encoding: 'utf-8',
+            timeout: 120000,
             stdio: ['ignore', 'pipe', 'pipe'],
             env: {...process.env, ...extraEnv}
         });
@@ -27,6 +35,27 @@ function runExecFile(bin, args, cwd, extraEnv = {}) {
             stderr: err.stderr ? String(err.stderr) : (err.message || '')
         };
     }
+}
+
+function runExecFile(bin, args, cwd, extraEnv = {}) {
+    const isVcsCli = bin === 'glab' || bin === 'gh';
+    const maxAttempts = isVcsCli ? 4 : 1;
+    let res = null;
+    for(let attempt = 0; attempt < maxAttempts; attempt++) {
+        res = runExecFileOnce(bin, args, cwd, extraEnv);
+        if(res.exitCode === 0) {
+            return res;
+        }
+        const combined = `${res.stderr}\n${res.stdout}`;
+        const rateLimited = combined.indexOf('HTTP 429') > -1
+            || combined.indexOf('rate limit') > -1
+            || combined.indexOf('Retry later') > -1;
+        if(!rateLimited || attempt >= maxAttempts - 1) {
+            return res;
+        }
+        sleepSyncMs((attempt + 1) * 8000);
+    }
+    return res;
 }
 
 function buildLocalBinary(repoRoot, reporter) {
@@ -177,7 +206,8 @@ function deleteRepo(provider, owner, repoName) {
         const res = runExecFile('gh', ['repo', 'delete', fullName, '--yes'], process.cwd());
         return {ok: res.exitCode === 0, error: res.stderr || res.stdout};
     }
-    const res = runExecFile('glab', ['repo', 'delete', fullName, '--yes'], process.cwd());
+    const encoded = encodeURIComponent(fullName);
+    const res = runExecFile('glab', ['api', '-X', 'DELETE', `projects/${encoded}`], process.cwd());
     return {ok: res.exitCode === 0, error: res.stderr || res.stdout};
 }
 

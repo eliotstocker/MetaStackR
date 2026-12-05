@@ -284,6 +284,7 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 		rootSHA, err = e.merger.MergePR(ctx, metaRepoName, metaPR.PRNumber, effectiveMergeMethod)
 	}
 	if err != nil {
+		log.Printf("[worker] Error: Failed to merge root meta PR %s#%d: %v", metaRepoName, metaPR.PRNumber, err)
 		_ = e.repo.UpdateMetaPRStatusWithLock(ctx, metaPR.ID, "FAILED_PARTIAL", metaPR.LockVersion)
 		_ = e.repo.CreateMergeAuditLog(ctx, metaPR.ID, "ROOT_META_PR_MERGE_FAILED", map[string]string{"error": err.Error()})
 		return fmt.Errorf("failed to merge root meta PR: %w", err)
