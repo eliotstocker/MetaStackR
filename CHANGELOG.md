@@ -1,3 +1,11 @@
+# [1.8.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.7.0...core-v1.8.0) (2026-12-05)
+
+
+### Features
+
+* **chrome:** prepare extension for Chrome Web Store ([eed5b19](https://github.com/eliotstocker/MetaStackR/commit/eed5b195fa2aa1387ded6269020da7fc546288b2))
+* **cli:** add git meta connect command ([db094da](https://github.com/eliotstocker/MetaStackR/commit/db094da055abdc46ddbf37d80cab2979979aa640))
+
 # [1.7.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.6.0...core-v1.7.0) (2026-12-05)
 
 
