@@ -14,6 +14,26 @@ data class FileStatusItem(
     val isStaged: Boolean
 )
 
+data class SubmoduleStatusEntry(
+    val path: String,
+    val branch: String,
+    val hasUncommitted: Boolean,
+    val unpushedCommits: Int,
+    val prNumber: Int?,
+    val prStatus: String?
+)
+
+data class MetaStatusSummary(
+    val branch: String,
+    val hasUncommitted: Boolean,
+    val unpushedCommits: Int,
+    val metaPrNumber: Int?,
+    val metaPrStatus: String?,
+    val backendReachable: Boolean,
+    val submodules: List<SubmoduleStatusEntry>,
+    val error: String? = null
+)
+
 object MetaStackrUtil {
 
     fun isInitialized(project: Project): Boolean {
@@ -123,8 +143,8 @@ object MetaStackrUtil {
 
         val submodules = getSubmodules(project)
 
-        // 1. Root changes
-        parsePorcelain(basePath, null).forEach { item ->
+        // 1. Root changes (hide raw submodule pointer entries)
+        parsePorcelain(basePath, null, submodules.toSet()).forEach { item ->
             if (item.stagedCode != null) staged.add(item)
             if (item.unstagedCode != null) unstaged.add(item)
         }
@@ -143,7 +163,11 @@ object MetaStackrUtil {
         return Pair(staged, unstaged)
     }
 
-    private fun parsePorcelain(cwd: String, submodule: String?): List<FileStatusItem> {
+    private fun parsePorcelain(
+        cwd: String,
+        submodule: String?,
+        excludePaths: Set<String> = emptySet()
+    ): List<FileStatusItem> {
         val items = mutableListOf<FileStatusItem>()
         val output = try {
             val process = ProcessBuilder("git", "status", "--porcelain=v1", "-u")
@@ -167,6 +191,10 @@ object MetaStackrUtil {
                 }
                 if (rawPath.startsWith("\"") && rawPath.endsWith("\"")) {
                     rawPath = rawPath.substring(1, rawPath.length - 1)
+                }
+
+                if (excludePaths.contains(rawPath.trimEnd('/'))) {
+                    return@forEach
                 }
 
                 val fullPath = File(cwd, rawPath).absolutePath
@@ -203,5 +231,165 @@ object MetaStackrUtil {
         }
 
         return items
+    }
+
+    fun parseStatusJson(json: String): MetaStatusSummary {
+        val localBlock = extractDelimitedBlock(json, "local_status", '{', '}')
+        if (localBlock == null) {
+            val msg = extractStringField(json, "message") ?: "Status unavailable"
+            return MetaStatusSummary(
+                branch = "",
+                hasUncommitted = false,
+                unpushedCommits = 0,
+                metaPrNumber = null,
+                metaPrStatus = null,
+                backendReachable = false,
+                submodules = emptyList(),
+                error = msg
+            )
+        }
+
+        val remoteBlock = extractDelimitedBlock(json, "remote_pr", '{', '}')
+        val metaPrBlock = remoteBlock?.let { extractDelimitedBlock(it, "MetaPR", '{', '}') }
+        val backendReachable = remoteBlock?.let { extractBooleanField(it, "Reachable") } ?: false
+
+        val childPrsByPath = mutableMapOf<String, Pair<Int, String>>()
+        val childArray = metaPrBlock?.let { extractDelimitedBlock(it, "child_prs", '[', ']') }
+        if (childArray != null) {
+            for (obj in splitTopLevelObjects(childArray)) {
+                val subPath = extractStringField(obj, "submodule_path") ?: continue
+                val prNum = extractIntField(obj, "pr_number") ?: continue
+                val prStatus = extractStringField(obj, "status") ?: "OPEN"
+                childPrsByPath[subPath] = Pair(prNum, prStatus)
+            }
+        }
+
+        val submodules = mutableListOf<SubmoduleStatusEntry>()
+        val subArray = extractDelimitedBlock(localBlock, "submodules", '[', ']')
+        if (subArray != null) {
+            for (obj in splitTopLevelObjects(subArray)) {
+                val subPath = extractStringField(obj, "path") ?: continue
+                val subBranch = extractStringField(obj, "branch") ?: "detached"
+                val subDirty = extractBooleanField(obj, "has_uncommitted") ?: false
+                val subUnpushed = extractIntField(obj, "unpushed_commits") ?: 0
+                val prInfo = childPrsByPath[subPath]
+                submodules.add(
+                    SubmoduleStatusEntry(
+                        path = subPath,
+                        branch = subBranch,
+                        hasUncommitted = subDirty,
+                        unpushedCommits = subUnpushed,
+                        prNumber = prInfo?.first,
+                        prStatus = prInfo?.second
+                    )
+                )
+            }
+        }
+
+        val localHeader = stripBlock(stripBlock(localBlock, "submodules", '[', ']'), "remote_pr", '{', '}')
+        val metaPrHeader = metaPrBlock?.let { stripBlock(it, "child_prs", '[', ']') }
+
+        return MetaStatusSummary(
+            branch = extractStringField(localHeader, "meta_branch") ?: "detached",
+            hasUncommitted = extractBooleanField(localHeader, "has_uncommitted") ?: false,
+            unpushedCommits = extractIntField(localHeader, "unpushed_commits") ?: 0,
+            metaPrNumber = metaPrHeader?.let { extractIntField(it, "pr_number") },
+            metaPrStatus = metaPrHeader?.let { extractStringField(it, "status") },
+            backendReachable = backendReachable,
+            submodules = submodules,
+            error = null
+        )
+    }
+
+    private fun extractDelimitedBlock(source: String, key: String, openChar: Char, closeChar: Char): String? {
+        val keyRegex = Regex("\"${Regex.escape(key)}\"\\s*:")
+        val match = keyRegex.find(source) ?: return null
+        var idx = match.range.last + 1
+        while (idx < source.length && source[idx].isWhitespace()) idx++
+        if (idx >= source.length || source[idx] != openChar) return null
+
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in idx until source.length) {
+            val ch = source[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (ch == '\\' && inString) {
+                escaped = true
+                continue
+            }
+            if (ch == '"') {
+                inString = !inString
+                continue
+            }
+            if (!inString) {
+                if (ch == openChar) depth++
+                else if (ch == closeChar) {
+                    depth--
+                    if (depth == 0) return source.substring(idx, i + 1)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun stripBlock(source: String, key: String, openChar: Char, closeChar: Char): String {
+        val block = extractDelimitedBlock(source, key, openChar, closeChar) ?: return source
+        return source.replace(block, "\"\"")
+    }
+
+    private fun splitTopLevelObjects(arrayJson: String): List<String> {
+        val objects = mutableListOf<String>()
+        var depth = 0
+        var start = -1
+        var inString = false
+        var escaped = false
+
+        for (i in arrayJson.indices) {
+            val ch = arrayJson[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (ch == '\\' && inString) {
+                escaped = true
+                continue
+            }
+            if (ch == '"') {
+                inString = !inString
+                continue
+            }
+            if (!inString) {
+                if (ch == '{') {
+                    if (depth == 0) start = i
+                    depth++
+                } else if (ch == '}') {
+                    depth--
+                    if (depth == 0 && start >= 0) {
+                        objects.add(arrayJson.substring(start, i + 1))
+                        start = -1
+                    }
+                }
+            }
+        }
+        return objects
+    }
+
+    private fun extractStringField(source: String, key: String): String? {
+        val match = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(source)
+        return match?.groupValues?.get(1)?.replace("\\\"", "\"")
+    }
+
+    private fun extractIntField(source: String, key: String): Int? {
+        val match = Regex("\"${Regex.escape(key)}\"\\s*:\\s*(-?\\d+)").find(source)
+        return match?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    private fun extractBooleanField(source: String, key: String): Boolean? {
+        val match = Regex("\"${Regex.escape(key)}\"\\s*:\\s*(true|false)").find(source)
+        return match?.groupValues?.get(1)?.toBooleanStrictOrNull()
     }
 }

@@ -1,13 +1,18 @@
 package com.metastackr.plugin
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.content.ContentFactory
+import java.awt.BorderLayout
 import javax.swing.*
-import java.awt.*
 
 class MetaToolWindowFactory : ToolWindowFactory {
+    override fun shouldBeAvailable(project: Project): Boolean {
+        return MetaStackrUtil.isInitialized(project)
+    }
+
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val panel = MetaToolWindowPanel(project)
         val contentFactory = ContentFactory.getInstance()
@@ -17,12 +22,10 @@ class MetaToolWindowFactory : ToolWindowFactory {
 }
 
 class MetaToolWindowPanel(private val project: Project) : JPanel(BorderLayout()) {
-    private val stagedListModel = DefaultListModel<String>()
-    private val stagedList = JList(stagedListModel)
-    private val changesListModel = DefaultListModel<String>()
-    private val changesList = JList(changesListModel)
-    private val commitField = JTextField()
-    private val statusLabel = JLabel("Ready")
+    private val headerLabel = JLabel("Branch: loading...")
+    private val prLabel = JLabel("Meta PR: checking...")
+    private val listModel = DefaultListModel<String>()
+    private val submoduleList = JList(listModel)
 
     init {
         buildUI()
@@ -30,154 +33,88 @@ class MetaToolWindowPanel(private val project: Project) : JPanel(BorderLayout())
     }
 
     private fun buildUI() {
-        removeAll()
+        val topBar = JPanel(BorderLayout(8, 0))
+        topBar.border = BorderFactory.createEmptyBorder(6, 8, 6, 8)
+        topBar.add(headerLabel, BorderLayout.WEST)
 
-        if (!MetaStackrUtil.isInitialized(project)) {
-            // Uninitialized View
-            val uninitPanel = JPanel(GridBagLayout())
-            val gbc = GridBagConstraints()
-            gbc.gridwidth = GridBagConstraints.REMAINDER
-            gbc.insets = Insets(10, 10, 10, 10)
-
-            val label = JLabel("<html><center><h3>MetaStackr Multi-Repo Orchestrator</h3><p>This repository is not initialized with MetaStackr.</p></center></html>")
-            val initBtn = JButton("🚀 Initialize MetaStackr")
-            initBtn.addActionListener {
-                MetaStackrUtil.runGitMeta(project, listOf("init"))
-                try {
-                    MetaStackrUtil.execGit(project, listOf("config", "metastackr.initialized", "true"))
-                } catch (e: Exception) {}
-                buildUI()
-                refresh()
-            }
-
-            uninitPanel.add(label, gbc)
-            uninitPanel.add(initBtn, gbc)
-            add(uninitPanel, BorderLayout.CENTER)
-            revalidate()
-            repaint()
-            return
-        }
-
-        // Toolbar
-        val toolbar = JToolBar()
-        toolbar.isFloatable = false
-
-        val stageAllBtn = JButton("+ Stage All")
-        stageAllBtn.addActionListener {
-            MetaStageAllAction().actionPerformed(null as? com.intellij.openapi.actionSystem.AnActionEvent ?: return@addActionListener)
-            refresh()
-        }
-
-        val unstageAllBtn = JButton("- Unstage All")
-        unstageAllBtn.addActionListener {
-            MetaUnstageAllAction().actionPerformed(null as? com.intellij.openapi.actionSystem.AnActionEvent ?: return@addActionListener)
-            refresh()
-        }
-
-        val pushBtn = JButton("⬆ Push")
-        pushBtn.addActionListener {
-            val out = MetaStackrUtil.runGitMeta(project, listOf("push"))
-            JOptionPane.showMessageDialog(this, "Push output:\n$out", "MetaStackr Push", JOptionPane.INFORMATION_MESSAGE)
-            refresh()
-        }
-
-        val syncBtn = JButton("🔄 Sync")
-        syncBtn.addActionListener {
-            val out = MetaStackrUtil.runGitMeta(project, listOf("sync"))
-            JOptionPane.showMessageDialog(this, "Sync output:\n$out", "MetaStackr Sync", JOptionPane.INFORMATION_MESSAGE)
-            refresh()
-        }
-
-        val refreshBtn = JButton("↻ Refresh")
+        val refreshBtn = JButton("Refresh")
         refreshBtn.addActionListener { refresh() }
+        topBar.add(refreshBtn, BorderLayout.EAST)
 
-        toolbar.add(stageAllBtn)
-        toolbar.add(unstageAllBtn)
-        toolbar.addSeparator()
-        toolbar.add(pushBtn)
-        toolbar.add(syncBtn)
-        toolbar.add(refreshBtn)
+        add(topBar, BorderLayout.NORTH)
+        add(JScrollPane(submoduleList), BorderLayout.CENTER)
 
-        add(toolbar, BorderLayout.NORTH)
-
-        // Center Split (Staged vs Changes)
-        val centerPanel = JPanel(GridLayout(2, 1, 6, 6))
-
-        val stagedPanel = JPanel(BorderLayout())
-        stagedPanel.border = BorderFactory.createTitledBorder("Staged Changes")
-        stagedPanel.add(JScrollPane(stagedList), BorderLayout.CENTER)
-
-        val changesPanel = JPanel(BorderLayout())
-        changesPanel.border = BorderFactory.createTitledBorder("Changes (Worktree & Submodules)")
-        changesPanel.add(JScrollPane(changesList), BorderLayout.CENTER)
-
-        centerPanel.add(stagedPanel)
-        centerPanel.add(changesPanel)
-        add(centerPanel, BorderLayout.CENTER)
-
-        // Bottom Commit Area
-        val bottomPanel = JPanel(BorderLayout(6, 6))
-        bottomPanel.border = BorderFactory.createEmptyBorder(6, 6, 6, 6)
-
-        val commitInputPanel = JPanel(BorderLayout(4, 4))
-        commitInputPanel.add(JLabel("Commit Msg:"), BorderLayout.WEST)
-        commitInputPanel.add(commitField, BorderLayout.CENTER)
-
-        val commitBtn = JButton("✔ Commit (MetaStackr)")
-        commitBtn.addActionListener {
-            val msg = commitField.text.trim()
-            if (msg.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please enter a commit message", "Error", JOptionPane.ERROR_MESSAGE)
-                return@addActionListener
-            }
-
-            val (staged, _) = MetaStackrUtil.getAllWorktreeChanges(project)
-            val args = mutableListOf("commit", "-m", msg)
-            if (staged.isNotEmpty()) {
-                args.add("--staged")
-            }
-
-            val out = MetaStackrUtil.runGitMeta(project, args)
-            commitField.text = ""
-            JOptionPane.showMessageDialog(
-                this,
-                if (staged.isNotEmpty()) "✅ Staged commit succeeded (submodule pointers aligned)!" else "✅ Atomic commit completed across all submodules!",
-                "MetaStackr Success",
-                JOptionPane.INFORMATION_MESSAGE
-            )
-            refresh()
-        }
-        commitInputPanel.add(commitBtn, BorderLayout.EAST)
-
-        bottomPanel.add(commitInputPanel, BorderLayout.NORTH)
-        bottomPanel.add(statusLabel, BorderLayout.SOUTH)
-
-        add(bottomPanel, BorderLayout.SOUTH)
-        revalidate()
-        repaint()
+        prLabel.border = BorderFactory.createEmptyBorder(6, 8, 6, 8)
+        add(prLabel, BorderLayout.SOUTH)
     }
 
-    private fun refresh() {
+    fun refresh() {
         if (!MetaStackrUtil.isInitialized(project)) {
-            buildUI()
+            headerLabel.text = "MetaStackr is not initialized in this project"
+            prLabel.text = ""
+            listModel.clear()
             return
         }
 
-        stagedListModel.clear()
-        changesListModel.clear()
+        headerLabel.text = "Refreshing git meta status..."
 
-        val (staged, unstaged) = MetaStackrUtil.getAllWorktreeChanges(project)
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val summary = try {
+                val raw = MetaStackrUtil.runGitMeta(project, listOf("status"))
+                MetaStackrUtil.parseStatusJson(raw)
+            } catch (e: Exception) {
+                MetaStatusSummary(
+                    branch = "",
+                    hasUncommitted = false,
+                    unpushedCommits = 0,
+                    metaPrNumber = null,
+                    metaPrStatus = null,
+                    backendReachable = false,
+                    submodules = emptyList(),
+                    error = e.message ?: "Failed to run git meta status"
+                )
+            }
 
-        staged.forEach { item ->
-            val code = item.stagedCode ?: 'M'
-            stagedListModel.addElement("[$code] ${item.path}")
+            SwingUtilities.invokeLater {
+                applySummary(summary)
+            }
+        }
+    }
+
+    private fun applySummary(summary: MetaStatusSummary) {
+        listModel.clear()
+
+        if (summary.error != null) {
+            headerLabel.text = "Status unavailable"
+            prLabel.text = summary.error
+            return
         }
 
-        unstaged.forEach { item ->
-            val code = item.unstagedCode ?: 'M'
-            changesListModel.addElement("[$code] ${item.path}")
+        val rootDrift = formatDrift(summary.hasUncommitted, summary.unpushedCommits)
+        headerLabel.text = "Branch: ${summary.branch} ($rootDrift)"
+
+        prLabel.text = when {
+            summary.metaPrNumber != null -> "Meta PR #${summary.metaPrNumber} (${summary.metaPrStatus ?: "OPEN"})"
+            !summary.backendReachable -> "Meta PR: Backend offline (showing local drift)"
+            else -> "Meta PR: None for current branch"
         }
 
-        statusLabel.text = "Status: ${staged.size} staged, ${unstaged.size} unstaged changes"
+        if (summary.submodules.isEmpty()) {
+            listModel.addElement("No tracked submodules found")
+            return
+        }
+
+        summary.submodules.forEach { sub ->
+            val drift = formatDrift(sub.hasUncommitted, sub.unpushedCommits)
+            val prText = if (sub.prNumber != null) "PR #${sub.prNumber} (${sub.prStatus ?: "OPEN"})" else "no PR"
+            listModel.addElement("${sub.path}  |  ${sub.branch}  |  $drift  |  $prText")
+        }
+    }
+
+    private fun formatDrift(hasUncommitted: Boolean, unpushedCommits: Int): String {
+        val parts = mutableListOf<String>()
+        if (hasUncommitted) parts.add("dirty")
+        if (unpushedCommits > 0) parts.add("$unpushedCommits unpushed")
+        return if (parts.isEmpty()) "clean" else parts.joinToString(", ")
     }
 }
