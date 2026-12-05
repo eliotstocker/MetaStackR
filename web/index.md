@@ -78,7 +78,7 @@ Integrate MetaStackr directly into your browser, VS Code, and JetBrains IDEs.
 ### Chrome Extension
 Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.
 
-**Status: Available** | [Install Guide](getting-started.html#chrome-extension) · [Releases](https://github.com/eliotstocker/MetaStackr/releases)
+**Status: Available** | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj) · [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases)
 
 ### VS Code Extension
 Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.

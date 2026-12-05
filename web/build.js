@@ -15,3 +15,18 @@ if (fs.existsSync(INSTALL_SCRIPT_SRC)) {
   fs.copyFileSync(INSTALL_SCRIPT_SRC, INSTALL_SCRIPT_DEST)
   console.log(`[site] copied ${INSTALL_SCRIPT_DEST}`)
 }
+
+for(const entry of fs.readdirSync(SITE_DIR)) {
+  if(!entry.endsWith('.html')) {
+    continue
+  }
+  const htmlPath = path.join(SITE_DIR, entry)
+  const raw = fs.readFileSync(htmlPath, 'utf8')
+  const updated = raw.replace(
+    /<link rel="icon"[^>]*\/?>/,
+    '<link rel="icon" type="image/png" href="/assets/favicon.png" />'
+  )
+  if(updated !== raw) {
+    fs.writeFileSync(htmlPath, updated)
+  }
+}

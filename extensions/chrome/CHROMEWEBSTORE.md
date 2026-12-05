@@ -1,6 +1,8 @@
 # Chrome Web Store Listing — MetaStackr
 
 > Last Updated: 2026-12-05
+> Item ID: `pnogdmdcnojkbckkioohoalmjmnielkj`
+> Store URL: https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj
 
 ## Store Listing
 
@@ -115,7 +117,7 @@ https://metastac.kr/privacy.html
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.0.1 | 2026-12-05 | Added GitLab Merge Request UI support, nested submodule matrix rendering, tightened MV3 permissions, added brand icons and CWS assets. | Draft |
+| 1.0.1 | 2026-12-05 | Added GitLab Merge Request UI support, nested submodule matrix rendering, tightened MV3 permissions, added brand icons and CWS assets. | Submitted (Pending Publish) |
 
 ## Review Notes
 

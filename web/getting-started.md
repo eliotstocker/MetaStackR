@@ -40,13 +40,8 @@ Or open the link directly in your browser:
 
 The **MetaStackr Chrome Extension** adds a dedicated **MetaStackr** submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners directly inside GitHub Pull Requests and GitLab Merge Requests.
 
-- **Releases / ZIP:** [Download `metastackr-chrome.zip` from GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases) *(Chrome Web Store listing submission is in progress)*.
-
-To load it right away in Chrome, Brave, Arc, or Edge:
-
-1. Download and unzip `metastackr-chrome.zip`.
-2. Open `chrome://extensions` and enable **Developer mode** (top right).
-3. Click **Load unpacked** and select the unzipped folder.
+- **Chrome Web Store:** [Install MetaStackr from the Chrome Web Store](https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj)
+- **Manual / Releases ZIP:** [Download `metastackr-chrome.zip` from GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases) *(alternative if you want to load unpacked via `chrome://extensions` → **Developer mode** → **Load unpacked**)*
 
 ## 4. Initialize & Ship Your First Stacked PR {#first-pr}
 
