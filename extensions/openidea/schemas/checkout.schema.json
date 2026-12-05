@@ -1,0 +1,1 @@
+{"type":"object","properties":{"branch":{"type":"string","description":"Branch name"},"create":{"type":"boolean","description":"Create branch with -b"}},"required":["branch"],"additionalProperties":false}

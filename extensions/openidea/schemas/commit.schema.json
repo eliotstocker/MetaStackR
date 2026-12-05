@@ -1,0 +1,1 @@
+{"type":"object","properties":{"message":{"type":"string","description":"Commit message"},"staged":{"type":"boolean","description":"Commit only staged changes (--staged)"}},"required":["message"],"additionalProperties":false}

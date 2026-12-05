@@ -1,0 +1,86 @@
+id = "metastackr.openidea"
+name = "MetaStackr"
+version = "1.0.0"
+description = "Unified multi-repo Git submodule coordination via git-meta for OpenIDEA."
+authors = ["Eliot Stocker"]
+license = "MIT"
+categories = ["vcs"]
+engines.openidea = "^1.4"
+wasm = "dist/plugin.wasm"
+activation = ["on-event:editor-focused", "on-event:vcs-changed", "on-command:*", "on-view:status"]
+
+[capabilities]
+required = ["project.read", "vcs.read", "events", "process:git-meta"]
+
+[[contributes.commands]]
+id = "status"
+title = "MetaStackr: Refresh Status"
+category = "MetaStackr"
+
+[[contributes.commands]]
+id = "commit"
+title = "MetaStackr: Commit"
+category = "MetaStackr"
+when = "workspaceContains:.gitmodules"
+
+[[contributes.commands]]
+id = "push"
+title = "MetaStackr: Push (Bottom-Up)"
+category = "MetaStackr"
+when = "workspaceContains:.gitmodules"
+
+[[contributes.commands]]
+id = "sync"
+title = "MetaStackr: Sync Submodules"
+category = "MetaStackr"
+when = "workspaceContains:.gitmodules"
+
+[[contributes.menus]]
+menu = "commit.message"
+command = "commit"
+when = "workspaceContains:.gitmodules"
+
+[[contributes.commitChecks]]
+id = "submodule-guard"
+title = "MetaStackr submodule alignment"
+
+[[contributes.views]]
+id = "status"
+title = "MetaStackr"
+location = "bottom"
+when = "workspaceContains:.gitmodules"
+
+[[contributes.mcpTools]]
+name = "status"
+description = "Inspect unified branch, local drift across root and submodules, and remote PR status in a MetaStackr repo."
+inputSchema = "schemas/empty.schema.json"
+readOnly = true
+destructive = false
+
+[[contributes.mcpTools]]
+name = "commit"
+description = "Create an atomic commit across modified submodules and align parent pointers using git-meta commit --json."
+inputSchema = "schemas/commit.schema.json"
+readOnly = false
+destructive = false
+
+[[contributes.mcpTools]]
+name = "push"
+description = "Push submodule commits to remotes bottom-up before pushing parent pointers via git-meta push --json."
+inputSchema = "schemas/empty.schema.json"
+readOnly = false
+destructive = false
+
+[[contributes.mcpTools]]
+name = "checkout"
+description = "Switch or create a branch across the root meta-repo and all submodules using git-meta checkout --json."
+inputSchema = "schemas/checkout.schema.json"
+readOnly = false
+destructive = false
+
+[[contributes.mcpTools]]
+name = "sync"
+description = "Fetch upstream, fast-forward submodules, and align parent pointers via git-meta sync --json."
+inputSchema = "schemas/empty.schema.json"
+readOnly = false
+destructive = false

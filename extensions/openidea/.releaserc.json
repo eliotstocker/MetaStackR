@@ -1,0 +1,53 @@
+{
+  "branches": ["main"],
+  "tagFormat": "openidea-v${version}",
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "angular",
+        "releaseRules": [
+          { "scope": null, "release": false },
+          { "scope": "!(openidea)", "release": false }
+        ]
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "angular"
+      }
+    ],
+    [
+      "@semantic-release/changelog",
+      {
+        "changelogFile": "extensions/openidea/CHANGELOG.md"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "node -e 'const fs=require(\"fs\"); for(const p of [\"extensions/openidea/plugin.toml\",\"extensions/openidea/Cargo.toml\"]){ const s=fs.readFileSync(p,\"utf8\").replace(/^version\\s*=\\s*\"[^\"]+\"/m, \"version = \\\"${nextRelease.version}\\\"\"); fs.writeFileSync(p,s); }' && cd extensions/openidea && cargo build --release --target wasm32-wasip2 && mkdir -p dist && cp target/wasm32-wasip2/release/metastackr_openidea.wasm dist/plugin.wasm && zip -r ../../metastackr-openidea.oiplugin plugin.toml dist/plugin.wasm schemas LICENSE README.md -x \"*.DS_Store\""
+      }
+    ],
+    [
+      "@semantic-release/git",
+      {
+        "assets": [
+          "extensions/openidea/plugin.toml",
+          "extensions/openidea/Cargo.toml",
+          "extensions/openidea/CHANGELOG.md"
+        ],
+        "message": "chore(release): openidea plugin v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          { "path": "metastackr-openidea.oiplugin", "label": "MetaStackr OpenIDEA Plugin (.oiplugin)" }
+        ]
+      }
+    ]
+  ]
+}
