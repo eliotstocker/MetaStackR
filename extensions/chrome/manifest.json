@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MetaStackr",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "description": "Track nested Git submodules, synchronize pull and merge requests, and manage cascade auto-merge rules on GitHub and GitLab.",
   "homepage_url": "https://metastac.kr",
   "icons": {
