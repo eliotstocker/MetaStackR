@@ -3,6 +3,7 @@
   "displayName": "MetaStackr",
   "description": "Unified VS Code Source Control Manager (SCM) for Git submodules.",
   "version": "1.0.0",
+  "license": "MIT",
   "publisher": "eliotstocker",
   "repository": {
     "type": "git",
