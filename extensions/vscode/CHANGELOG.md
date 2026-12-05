@@ -1,3 +1,17 @@
+# [1.1.0](https://github.com/eliotstocker/MetaStackR/compare/vscode-v1.0.0...vscode-v1.1.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* **jetbrains:** align VCS API overrides with 2023.3 ([3259bb8](https://github.com/eliotstocker/MetaStackR/commit/3259bb8d4108e3587d3f293fd4fb461b3e42877d))
+* **jetbrains:** use Git4Idea plugin id and Java 17 ([62dd57d](https://github.com/eliotstocker/MetaStackR/commit/62dd57dd5de46f35325f0c4877c0c154c1724df0))
+
+
+### Features
+
+* **jetbrains:** hide pointers and add status pane ([d5b9f31](https://github.com/eliotstocker/MetaStackR/commit/d5b9f3169d12136a4616ad47d28a7ffa83cc137f))
+* **vscode:** simplify SCM, status pane and tools ([ce61cf1](https://github.com/eliotstocker/MetaStackR/commit/ce61cf16836853a577817c41e6284165e083b318))
+
 # 1.0.0 (2026-12-05)
 
 
