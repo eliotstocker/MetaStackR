@@ -18,6 +18,7 @@ node_modules/
 
 # Built packages & zips
 metastackr-chrome.zip
+metastackr-opencode.zip
 metastackr-vscode.vsix
 extensions/jetbrains/build/
 extensions/jetbrains/.gradle/

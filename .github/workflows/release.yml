@@ -53,24 +53,24 @@ jobs:
       - name: Release Core (git-meta CLI & metastackrd)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release --config .releaserc.json
+        run: node scripts/release.mjs .releaserc.json
 
       - name: Release VS Code Extension
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release --config extensions/vscode/.releaserc.json
+        run: node scripts/release.mjs extensions/vscode/.releaserc.json
 
       - name: Release Chrome Extension
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release --config extensions/chrome/.releaserc.json
+        run: node scripts/release.mjs extensions/chrome/.releaserc.json
 
       - name: Release JetBrains Plugin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release --config extensions/jetbrains/.releaserc.json
+        run: node scripts/release.mjs extensions/jetbrains/.releaserc.json
 
       - name: Release OpenCode Plugin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release --config extensions/opencode/.releaserc.json
+        run: node scripts/release.mjs extensions/opencode/.releaserc.json

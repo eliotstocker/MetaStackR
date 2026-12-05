@@ -8,11 +8,12 @@
     "test:e2e:github": "node scripts/e2e/run.js --provider github",
     "test:e2e:gitlab": "node scripts/e2e/run.js --provider gitlab",
     "release": "semantic-release",
-    "release:cli": "semantic-release --config .releaserc.json",
-    "release:vscode": "semantic-release --config extensions/vscode/.releaserc.json",
-    "release:chrome": "semantic-release --config extensions/chrome/.releaserc.json",
-    "release:jetbrains": "semantic-release --config extensions/jetbrains/.releaserc.json",
-    "release:all": "npm run release:cli && npm run release:vscode && npm run release:chrome && npm run release:jetbrains"
+    "release:cli": "node scripts/release.mjs .releaserc.json",
+    "release:vscode": "node scripts/release.mjs extensions/vscode/.releaserc.json",
+    "release:chrome": "node scripts/release.mjs extensions/chrome/.releaserc.json",
+    "release:jetbrains": "node scripts/release.mjs extensions/jetbrains/.releaserc.json",
+    "release:opencode": "node scripts/release.mjs extensions/opencode/.releaserc.json",
+    "release:all": "npm run release:cli && npm run release:vscode && npm run release:chrome && npm run release:jetbrains && npm run release:opencode"
   },
   "devDependencies": {
     "@semantic-release/changelog": "^6.0.3",
