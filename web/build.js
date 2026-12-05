@@ -23,7 +23,7 @@ for(const entry of fs.readdirSync(SITE_DIR)) {
   const htmlPath = path.join(SITE_DIR, entry)
   const raw = fs.readFileSync(htmlPath, 'utf8')
   const updated = raw.replace(
-    /<link rel="icon"[^>]*\/?>/,
+    /<link rel="icon"[^\n]*/,
     '<link rel="icon" type="image/png" href="/assets/favicon.png" />'
   )
   if(updated !== raw) {
