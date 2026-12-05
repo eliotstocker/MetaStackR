@@ -6,7 +6,9 @@
 
 :::cta
 - `curl -fsSL https://metastac.kr/install.sh | bash`
-- [View on GitHub](https://github.com/eliotstocker/MetaStackr){.btn-primary}
+- [Getting Started](getting-started.html){.btn-primary}
+- [Install GitHub App](https://github.com/apps/metastackr)
+- [Connect GitLab](https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository)
 :::
 
 {{include:snippets/demo.html}}
@@ -76,7 +78,7 @@ Integrate MetaStackr directly into your browser, VS Code, and JetBrains IDEs.
 ### Chrome Extension
 Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.
 
-**Status: Available** | [Install Extension](https://github.com/eliotstocker/MetaStackr/tree/main/extensions/chrome)
+**Status: Available** | [Install Guide](getting-started.html#chrome-extension) · [Releases](https://github.com/eliotstocker/MetaStackr/releases)
 
 ### VS Code Extension
 Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.
@@ -104,6 +106,7 @@ Operate natively using standard Git commands. `git meta` coordinates your multi-
 - `git meta retry-merge --pr <id>`: Manually re-trigger cascade merge execution from unmerged dependency nodes.
 - `git meta agents`: Output standardized machine-readable guidelines and operation rules for AI coding agents.
 - `git meta init`: Onboard your workspace with backend tracking, automated Git hooks, and webhook integration.
+- `git meta connect [github|gitlab]`: Open the GitHub App install or GitLab OAuth authorization page in your browser.
 :::
 
 ## Built for you *and* your AI coding agents {#agents}

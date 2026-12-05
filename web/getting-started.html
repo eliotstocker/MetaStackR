@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>metastackr — meta-repo orchestration platform</title>
+  <meta name="description" content="An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <link rel="icon" href="/assets/favicon.png" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
+  <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
+  <meta name="llms" content="/llms.txt" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "metastackr",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "All",
+  "description": "An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine.",
+  "url": "https://metastac.kr",
+  "documentation": "https://metastac.kr/llms.txt"
+}
+  </script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="wordmark">metastackr</a>
+    <nav>
+      <a href="/getting-started.html">Getting Started</a>
+      <a href="/#flow">How It Works</a>
+      <a href="/getting-started.html#chrome-extension">Chrome Extension</a>
+      <a href="/#cli">CLI</a>
+      <a href="https://github.com/eliotstocker/MetaStackr" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/apps/metastackr" class="nav-btn" target="_blank" rel="noopener">Install GitHub App</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+<h1>Getting Started with MetaStackr</h1>
+<p>Go from zero to synchronized multi-repo Pull Requests and automated cascade merges on <strong>GitHub</strong> and <strong>GitLab</strong> in four quick steps.</p>
+</section>
+
+<section id="cli-install">
+<h2>1. Install the <code>git-meta</code> CLI</h2>
+<p>Install the latest <code>git-meta</code> binary into your PATH:</p>
+<pre><code class="language-bash">curl -fsSL https://metastac.kr/install.sh | bash</code></pre>
+<p>Verify you are signed in to the CLI for the platform hosting your repositories (<code>gh</code> for GitHub, or <code>glab</code> for GitLab):</p>
+<pre><code class="language-bash"># GitHub
+gh auth status
+
+# GitLab
+glab auth status</code></pre>
+</section>
+
+<section id="connect-platform">
+<h2>2. Connect Your Platform</h2>
+<p>Connect the platform that hosts your repositories (you only need <strong>one</strong> — connect both only if you manage repos across both):</p>
+<pre><code class="language-bash"># Auto-detect from the current repo, or specify github / gitlab directly:
+git meta connect
+git meta connect github
+git meta connect gitlab</code></pre>
+<p>Or open the link directly in your browser:</p>
+<ul>
+<li><strong>GitHub:</strong> <a href="https://github.com/apps/metastackr">Install the MetaStackr GitHub App</a> on your account or organization and grant access to your meta-repository and its submodules.</li>
+<li><strong>GitLab:</strong> <a href="https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository">Connect GitLab via OAuth</a> so <code>git meta init</code> can register project webhooks and run cascade merges.</li>
+</ul>
+</section>
+
+<section id="chrome-extension">
+<h2>3. Install the Chrome Extension</h2>
+<p>The <strong>MetaStackr Chrome Extension</strong> adds a dedicated <strong>MetaStackr</strong> submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners directly inside GitHub Pull Requests and GitLab Merge Requests.</p>
+<ul>
+<li><strong>Releases / ZIP:</strong> <a href="https://github.com/eliotstocker/MetaStackr/releases">Download undefined from GitHub Releases</a> <em>(Chrome Web Store listing submission is in progress)</em>.</li>
+</ul>
+<p>To load it right away in Chrome, Brave, Arc, or Edge:</p>
+<ol class="step-list">
+<li>Download and unzip <code>metastackr-chrome.zip</code>.</li>
+<li>Open <code>chrome://extensions</code> and enable <strong>Developer mode</strong> (top right).</li>
+<li>Click <strong>Load unpacked</strong> and select the unzipped folder.</li>
+</ol>
+</section>
+
+<section id="first-pr">
+<h2>4. Initialize & Ship Your First Stacked PR</h2>
+<p>From your parent meta-repository root:</p>
+<pre><code class="language-bash"># Onboard the root repo + all nested submodules and install git hooks
+git meta init
+
+# (Optional) Enable cascade auto-merge when all child PRs merge
+git meta config --auto-merge true --submodule-changes-only true</code></pre>
+<p>Now make changes across submodules and ship cleanly with bottom-up pointer alignment:</p>
+<pre><code class="language-bash"># 1. Create the same feature branch across root + submodules
+git meta checkout -b feat/my-feature
+
+# 2. Commit across modified submodules and align parent pointers atomically
+git meta commit -m &quot;feat: update shared module and app&quot;
+
+# 3. Push child submodules first, then root
+git meta push
+
+# 4. Open linked PRs/MRs across all modified repos
+git meta create-pr --title &quot;feat: update shared module and app&quot;
+
+# 5. Inspect live cascade status or sync back to main after merge
+git meta status
+git meta sync</code></pre>
+<p>Using AI coding agents? Run <code>git meta agents</code> (or commit the generated <code>AGENTS.md</code>) so agents always use <code>git meta</code> instead of raw <code>git checkout</code>/<code>git commit</code> inside submodules.</p>
+<p>For advanced configuration and privacy disclosures, see <a href="config-details.html">Configuration Details</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+</section>
+</main>
+
+<footer>
+  <p>MIT licensed · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/eliotstocker/MetaStackr">github.com/eliotstocker/MetaStackr</a> · <button type="button" class="footer-apps-btn" popovertarget="stackr-apps-popover">Other Apps ▴</button></p>
+  <div id="stackr-apps-popover" popover="auto" class="stackr-apps-popover">
+    <div class="stackr-apps-header">*stac.kr suite</div>
+    <div class="stackr-apps-list">
+      <a href="https://vibestac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #ff6ec7, #ffa500)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibestac.kr</span>
+          <span class="stackr-app-desc">One-command local dev stack & MCP server</span>
+        </span>
+      </a>
+      <a href="https://metastac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #00FF88, #FACC15)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">metastac.kr</span>
+          <span class="stackr-app-desc">Stacked PRs & multi-repo git orchestration</span>
+        </span>
+      </a>
+      <a href="https://vibebac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #6366f1, #06b6d4)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibebac.kr</span>
+          <span class="stackr-app-desc">Instant zero-config backend for AI agents</span>
+        </span>
+      </a>
+      <a href="https://deploystac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #a855f7, #f43f5e)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">deploystac.kr</span>
+          <span class="stackr-app-desc">Lightweight GitOps promotion dashboard</span>
+        </span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  function copyInstallPill(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (!el.dataset.orig) el.dataset.orig = el.innerText;
+      el.classList.add('copied');
+      el.innerText = 'Copied to clipboard';
+      setTimeout(() => {
+        el.innerText = el.dataset.orig;
+        el.classList.remove('copied');
+      }, 1400);
+    });
+  }
+  function copyPromptBox(btn) {
+    const box = btn.closest('.agent-prompt-box');
+    const pre = box ? box.querySelector('.agent-prompt-content') : null;
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.innerText;
+      btn.innerText = 'Copied';
+      setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
+  function selectTab(btn) {
+    const root = btn.closest('.tabs');
+    if (!root) return;
+    const targetId = btn.getAttribute('aria-controls');
+    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+      const b = item.querySelector('.tabs__btn');
+      const active = b === btn;
+      item.classList.toggle('active', active);
+      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  (function initAsciiGlitch() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const logo = document.querySelector('.ascii-logo');
+    if (!logo) return;
+
+    const rawLines = logo.textContent.split('\n');
+    const maxLen = Math.max(...rawLines.map((l) => l.length));
+    const baseLines = rawLines.map((l) => l.padEnd(maxLen, ' '));
+    const baseText = baseLines.join('\n');
+    logo.textContent = baseText;
+
+    const GLITCH_CHARS = '_|/\\[]=-~:;+*#░▒▓';
+
+    function renderCorruptedFrame(intensity = 1) {
+      // Pick 1 or 2 localized horizontal windows (8 to 18 columns wide)
+      const nextLines = baseLines.map((line) => line.split(''));
+      const numPatches = Math.random() < 0.45 ? 2 : 1;
+
+      for (let p = 0; p < numPatches; p++) {
+        const sliceWidth = 8 + Math.floor(Math.random() * 12 * intensity);
+        const sliceStart = Math.floor(Math.random() * Math.max(1, maxLen - sliceWidth));
+        const sliceEnd = Math.min(maxLen, sliceStart + sliceWidth);
+        const shearRow = Math.floor(Math.random() * baseLines.length);
+        const shearShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+
+        baseLines.forEach((line, r) => {
+          // Analogue horizontal scanline shear on the chosen row within/around the slice
+          if (r === shearRow) {
+            for (let c = Math.max(0, sliceStart - 2); c < Math.min(maxLen, sliceEnd + 2); c++) {
+              const srcCol = c - shearShift;
+              nextLines[r][c] = (srcCol >= 0 && srcCol < maxLen) ? line[srcCol] : ' ';
+            }
+          }
+
+          // Localized character static corruption inside the slice
+          for (let c = sliceStart; c < sliceEnd; c++) {
+            const orig = nextLines[r][c];
+            const isInk = orig !== ' ';
+            const prob = isInk ? 0.55 * intensity : 0.14 * intensity;
+            if (Math.random() < prob) {
+              nextLines[r][c] = (isInk && Math.random() < 0.22)
+                ? ' '
+                : GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+            }
+          }
+        });
+      }
+
+      logo.textContent = nextLines.map((chars) => chars.join('')).join('\n');
+    }
+
+    function triggerBurst(intensity = 1) {
+      const frames = 3 + Math.floor(Math.random() * 4);
+      let step = 0;
+
+      function tick() {
+        if (step < frames) {
+          // Occasional brief clean frame mid-burst like an analogue sync recovery
+          if (step > 0 && Math.random() < 0.2) {
+            logo.textContent = baseText;
+          } else {
+            renderCorruptedFrame(intensity);
+          }
+          step++;
+          setTimeout(tick, 45 + Math.random() * 45);
+        } else {
+          logo.textContent = baseText;
+        }
+      }
+      tick();
+    }
+
+    function scheduleLoop() {
+      const delay = 6500 + Math.random() * 7500;
+      setTimeout(() => {
+        triggerBurst(1);
+        if (Math.random() < 0.25) {
+          setTimeout(() => triggerBurst(0.7), 180 + Math.random() * 120);
+        }
+        scheduleLoop();
+      }, delay);
+    }
+
+    setTimeout(() => triggerBurst(0.85), 900);
+    scheduleLoop();
+    logo.addEventListener('mouseenter', () => triggerBurst(1.15));
+  })();
+</script>
+</body>
+</html>

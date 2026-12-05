@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>" />
+  <link rel="icon" href="/assets/favicon.png" />
   <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
   <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
   <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
@@ -32,12 +32,14 @@
 
 <header class="nav">
   <div class="nav-inner">
-    <a href="index.html" class="wordmark">metastackr</a>
+    <a href="/" class="wordmark">metastackr</a>
     <nav>
-      <a href="#flow">How It Works</a>
-      <a href="#features">Features</a>
-      <a href="#cli">CLI</a>
-      <a href="https://github.com/eliotstocker/MetaStackr" class="nav-btn">GitHub</a>
+      <a href="/getting-started.html">Getting Started</a>
+      <a href="/#flow">How It Works</a>
+      <a href="/getting-started.html#chrome-extension">Chrome Extension</a>
+      <a href="/#cli">CLI</a>
+      <a href="https://github.com/eliotstocker/MetaStackr" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/apps/metastackr" class="nav-btn" target="_blank" rel="noopener">Install GitHub App</a>
     </nav>
   </div>
 </header>
@@ -128,6 +130,24 @@
       const orig = btn.innerText;
       btn.innerText = 'Copied';
       setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
+  function selectTab(btn) {
+    const root = btn.closest('.tabs');
+    if (!root) return;
+    const targetId = btn.getAttribute('aria-controls');
+    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+      const b = item.querySelector('.tabs__btn');
+      const active = b === btn;
+      item.classList.toggle('active', active);
+      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
     });
   }
 

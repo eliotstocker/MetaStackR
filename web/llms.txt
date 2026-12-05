@@ -12,7 +12,9 @@
 *Mono-repo coordination with multi-repo independence—built for developer teams and AI coding agents.*
 
 - `curl -fsSL https://metastac.kr/install.sh | bash`
-- [View on GitHub](https://github.com/eliotstocker/MetaStackr)
+- [Getting Started](getting-started.html)
+- [Install GitHub App](https://github.com/apps/metastackr)
+- [Connect GitLab](https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository)
 
 ## How MetaStackr Works 
 
@@ -74,7 +76,7 @@ Integrate MetaStackr directly into your browser, VS Code, and JetBrains IDEs.
 ### Chrome Extension
 Native PR matrix tab, real-time submodule synchronization status, and check run overlays directly on GitHub and GitLab.
 
-**Status: Available** | [Install Extension](https://github.com/eliotstocker/MetaStackr/tree/main/extensions/chrome)
+**Status: Available** | [Install Guide](getting-started.html#chrome-extension) · [Releases](https://github.com/eliotstocker/MetaStackr/releases)
 
 ### VS Code Extension
 Unified Source Control panel showing multi-repo worktree changes, staging with atomic coordinated commits, and automatic pointer alignment.
@@ -100,6 +102,7 @@ Operate natively using standard Git commands. `git meta` coordinates your multi-
 - `git meta retry-merge --pr <id>`: Manually re-trigger cascade merge execution from unmerged dependency nodes.
 - `git meta agents`: Output standardized machine-readable guidelines and operation rules for AI coding agents.
 - `git meta init`: Onboard your workspace with backend tracking, automated Git hooks, and webhook integration.
+- `git meta connect [github|gitlab]`: Open the GitHub App install or GitLab OAuth authorization page in your browser.
 
 ## Built for you *and* your AI coding agents 
 
@@ -133,3 +136,135 @@ When `allowCodePull` is enabled (`true`), the backend gains permission to cache 
 1. **Static Import Dependency Analysis**: Auto-builds topological DAGs by scanning file imports directly.
 2. **Local Dry-Run Reconciliations**: Simulates merges locally to detect conflicts and raise warnings before writing pointer updates back to remote origins.
 3. **Check Run Diff Integration**: Formats detailed warnings in the check run status showing exact line differences in mismatching submodule files.
+
+---
+
+# Page: getting-started
+
+# Getting Started with MetaStackr
+
+Go from zero to synchronized multi-repo Pull Requests and automated cascade merges on **GitHub** and **GitLab** in four quick steps.
+
+## 1. Install the `git-meta` CLI 
+
+Install the latest `git-meta` binary into your PATH:
+
+```bash
+curl -fsSL https://metastac.kr/install.sh | bash
+```
+
+Verify you are signed in to the CLI for the platform hosting your repositories (`gh` for GitHub, or `glab` for GitLab):
+
+```bash
+# GitHub
+gh auth status
+
+# GitLab
+glab auth status
+```
+
+## 2. Connect Your Platform 
+
+Connect the platform that hosts your repositories (you only need **one** — connect both only if you manage repos across both):
+
+```bash
+# Auto-detect from the current repo, or specify github / gitlab directly:
+git meta connect
+git meta connect github
+git meta connect gitlab
+```
+
+Or open the link directly in your browser:
+
+- **GitHub:** [Install the MetaStackr GitHub App](https://github.com/apps/metastackr) on your account or organization and grant access to your meta-repository and its submodules.
+- **GitLab:** [Connect GitLab via OAuth](https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository) so `git meta init` can register project webhooks and run cascade merges.
+
+## 3. Install the Chrome Extension 
+
+The **MetaStackr Chrome Extension** adds a dedicated **MetaStackr** submodule status matrix tab, auto-merge policy rule checkboxes, and parent/child navigation banners directly inside GitHub Pull Requests and GitLab Merge Requests.
+
+- **Releases / ZIP:** [Download `metastackr-chrome.zip` from GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases) *(Chrome Web Store listing submission is in progress)*.
+
+To load it right away in Chrome, Brave, Arc, or Edge:
+
+1. Download and unzip `metastackr-chrome.zip`.
+2. Open `chrome://extensions` and enable **Developer mode** (top right).
+3. Click **Load unpacked** and select the unzipped folder.
+
+## 4. Initialize & Ship Your First Stacked PR 
+
+From your parent meta-repository root:
+
+```bash
+# Onboard the root repo + all nested submodules and install git hooks
+git meta init
+
+# (Optional) Enable cascade auto-merge when all child PRs merge
+git meta config --auto-merge true --submodule-changes-only true
+```
+
+Now make changes across submodules and ship cleanly with bottom-up pointer alignment:
+
+```bash
+# 1. Create the same feature branch across root + submodules
+git meta checkout -b feat/my-feature
+
+# 2. Commit across modified submodules and align parent pointers atomically
+git meta commit -m "feat: update shared module and app"
+
+# 3. Push child submodules first, then root
+git meta push
+
+# 4. Open linked PRs/MRs across all modified repos
+git meta create-pr --title "feat: update shared module and app"
+
+# 5. Inspect live cascade status or sync back to main after merge
+git meta status
+git meta sync
+```
+
+Using AI coding agents? Run `git meta agents` (or commit the generated `AGENTS.md`) so agents always use `git meta` instead of raw `git checkout`/`git commit` inside submodules.
+
+For advanced configuration and privacy disclosures, see [Configuration Details](config-details.html) and [Privacy Policy](privacy.html).
+
+---
+
+# Page: privacy
+
+# Privacy Policy for MetaStackr Browser Extension
+
+Last updated: 2026-12-05
+
+## What Data MetaStackr Processes
+
+When you open a Pull Request page on GitHub or a Merge Request page on GitLab, the MetaStackr browser extension reads only the minimum context needed from that page to look up synchronized submodule status:
+
+- Repository full name (`owner/repo`)
+- Pull Request or Merge Request number
+- Source branch name (when displayed on the page)
+- Cascade auto-merge policy settings you explicitly edit and save in the MetaStackr tab (auto-merge enabled, root approval requirement, submodule-changes-only toggle, required status checks, and default merge method)
+
+MetaStackr does **not** read source code diffs outside the PR/MR header, private messages, unrelated browser tabs, browsing history, cookies, passwords, or payment details.
+
+## How Data Is Transmitted and Stored
+
+- Repository, PR/MR, and branch identifiers are sent over encrypted HTTPS to the MetaStackr API (`https://api.metastac.kr`) solely to retrieve the submodule status matrix and parent/child PR links for that PR/MR.
+- Policy rule changes are sent over encrypted HTTPS to `https://api.metastac.kr` only when you click **Save Policy Rules**.
+- The extension does not use cookies, local analytics, third-party trackers, or browser telemetry, and does not sync user data to Google servers.
+
+## Third-Party Services and Data Sharing
+
+- MetaStackr does **not** sell user data, share data with advertisers or data brokers, or transfer user data for purposes unrelated to coordinating Git submodule pull and merge requests.
+- Requests to `https://api.metastac.kr` interact with the MetaStackr orchestration backend, which queries GitHub or GitLab APIs for tracked repositories configured by repository administrators.
+
+## Data Retention and Deletion
+
+Synchronized PR metadata and repository policy configurations are retained only while a repository is tracked in MetaStackr and may be removed by repository administrators or upon request.
+
+## Changes to This Policy
+
+If MetaStackr's data practices change, this policy will be updated with a revised date before any corresponding extension update is released.
+
+## Contact
+
+For privacy questions or deletion requests, contact [eliot@piratemedia.tv](mailto:eliot@piratemedia.tv) or open an issue at [https://github.com/eliotstocker/MetaStackr/issues](https://github.com/eliotstocker/MetaStackr/issues).

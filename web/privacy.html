@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>metastackr — meta-repo orchestration platform</title>
+  <meta name="description" content="An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <link rel="icon" href="/assets/favicon.png" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
+  <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
+  <meta name="llms" content="/llms.txt" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "metastackr",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "All",
+  "description": "An event-driven meta-repo orchestration platform with custom git meta CLI and PostgreSQL DAG cascade merge engine.",
+  "url": "https://metastac.kr",
+  "documentation": "https://metastac.kr/llms.txt"
+}
+  </script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="wordmark">metastackr</a>
+    <nav>
+      <a href="/getting-started.html">Getting Started</a>
+      <a href="/#flow">How It Works</a>
+      <a href="/getting-started.html#chrome-extension">Chrome Extension</a>
+      <a href="/#cli">CLI</a>
+      <a href="https://github.com/eliotstocker/MetaStackr" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/apps/metastackr" class="nav-btn" target="_blank" rel="noopener">Install GitHub App</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+<h1>Privacy Policy for MetaStackr Browser Extension</h1>
+<p>Last updated: 2026-12-05</p>
+</section>
+
+<section id="what-data-metastackr-processes">
+<h2>What Data MetaStackr Processes</h2>
+<p>When you open a Pull Request page on GitHub or a Merge Request page on GitLab, the MetaStackr browser extension reads only the minimum context needed from that page to look up synchronized submodule status:</p>
+<ul>
+<li>Repository full name (<code>owner/repo</code>)</li>
+<li>Pull Request or Merge Request number</li>
+<li>Source branch name (when displayed on the page)</li>
+<li>Cascade auto-merge policy settings you explicitly edit and save in the MetaStackr tab (auto-merge enabled, root approval requirement, submodule-changes-only toggle, required status checks, and default merge method)</li>
+</ul>
+<p>MetaStackr does <strong>not</strong> read source code diffs outside the PR/MR header, private messages, unrelated browser tabs, browsing history, cookies, passwords, or payment details.</p>
+</section>
+
+<section id="how-data-is-transmitted-and-stored">
+<h2>How Data Is Transmitted and Stored</h2>
+<ul>
+<li>Repository, PR/MR, and branch identifiers are sent over encrypted HTTPS to the MetaStackr API (<code>https://api.metastac.kr</code>) solely to retrieve the submodule status matrix and parent/child PR links for that PR/MR.</li>
+<li>Policy rule changes are sent over encrypted HTTPS to <code>https://api.metastac.kr</code> only when you click <strong>Save Policy Rules</strong>.</li>
+<li>The extension does not use cookies, local analytics, third-party trackers, or browser telemetry, and does not sync user data to Google servers.</li>
+</ul>
+</section>
+
+<section id="third-party-services-and-data-sharing">
+<h2>Third-Party Services and Data Sharing</h2>
+<ul>
+<li>MetaStackr does <strong>not</strong> sell user data, share data with advertisers or data brokers, or transfer user data for purposes unrelated to coordinating Git submodule pull and merge requests.</li>
+<li>Requests to <code>https://api.metastac.kr</code> interact with the MetaStackr orchestration backend, which queries GitHub or GitLab APIs for tracked repositories configured by repository administrators.</li>
+</ul>
+</section>
+
+<section id="data-retention-and-deletion">
+<h2>Data Retention and Deletion</h2>
+<p>Synchronized PR metadata and repository policy configurations are retained only while a repository is tracked in MetaStackr and may be removed by repository administrators or upon request.</p>
+</section>
+
+<section id="changes-to-this-policy">
+<h2>Changes to This Policy</h2>
+<p>If MetaStackr's data practices change, this policy will be updated with a revised date before any corresponding extension update is released.</p>
+</section>
+
+<section id="contact">
+<h2>Contact</h2>
+<p>For privacy questions or deletion requests, contact <a href="mailto:eliot@piratemedia.tv">eliot@piratemedia.tv</a> or open an issue at <a href="https://github.com/eliotstocker/MetaStackr/issues">https://github.com/eliotstocker/MetaStackr/issues</a>.</p>
+</section>
+</main>
+
+<footer>
+  <p>MIT licensed · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/eliotstocker/MetaStackr">github.com/eliotstocker/MetaStackr</a> · <button type="button" class="footer-apps-btn" popovertarget="stackr-apps-popover">Other Apps ▴</button></p>
+  <div id="stackr-apps-popover" popover="auto" class="stackr-apps-popover">
+    <div class="stackr-apps-header">*stac.kr suite</div>
+    <div class="stackr-apps-list">
+      <a href="https://vibestac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #ff6ec7, #ffa500)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibestac.kr</span>
+          <span class="stackr-app-desc">One-command local dev stack & MCP server</span>
+        </span>
+      </a>
+      <a href="https://metastac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #00FF88, #FACC15)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">metastac.kr</span>
+          <span class="stackr-app-desc">Stacked PRs & multi-repo git orchestration</span>
+        </span>
+      </a>
+      <a href="https://vibebac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #6366f1, #06b6d4)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibebac.kr</span>
+          <span class="stackr-app-desc">Instant zero-config backend for AI agents</span>
+        </span>
+      </a>
+      <a href="https://deploystac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #a855f7, #f43f5e)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">deploystac.kr</span>
+          <span class="stackr-app-desc">Lightweight GitOps promotion dashboard</span>
+        </span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  function copyInstallPill(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (!el.dataset.orig) el.dataset.orig = el.innerText;
+      el.classList.add('copied');
+      el.innerText = 'Copied to clipboard';
+      setTimeout(() => {
+        el.innerText = el.dataset.orig;
+        el.classList.remove('copied');
+      }, 1400);
+    });
+  }
+  function copyPromptBox(btn) {
+    const box = btn.closest('.agent-prompt-box');
+    const pre = box ? box.querySelector('.agent-prompt-content') : null;
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.innerText;
+      btn.innerText = 'Copied';
+      setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
+  function selectTab(btn) {
+    const root = btn.closest('.tabs');
+    if (!root) return;
+    const targetId = btn.getAttribute('aria-controls');
+    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+      const b = item.querySelector('.tabs__btn');
+      const active = b === btn;
+      item.classList.toggle('active', active);
+      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  (function initAsciiGlitch() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const logo = document.querySelector('.ascii-logo');
+    if (!logo) return;
+
+    const rawLines = logo.textContent.split('\n');
+    const maxLen = Math.max(...rawLines.map((l) => l.length));
+    const baseLines = rawLines.map((l) => l.padEnd(maxLen, ' '));
+    const baseText = baseLines.join('\n');
+    logo.textContent = baseText;
+
+    const GLITCH_CHARS = '_|/\\[]=-~:;+*#░▒▓';
+
+    function renderCorruptedFrame(intensity = 1) {
+      // Pick 1 or 2 localized horizontal windows (8 to 18 columns wide)
+      const nextLines = baseLines.map((line) => line.split(''));
+      const numPatches = Math.random() < 0.45 ? 2 : 1;
+
+      for (let p = 0; p < numPatches; p++) {
+        const sliceWidth = 8 + Math.floor(Math.random() * 12 * intensity);
+        const sliceStart = Math.floor(Math.random() * Math.max(1, maxLen - sliceWidth));
+        const sliceEnd = Math.min(maxLen, sliceStart + sliceWidth);
+        const shearRow = Math.floor(Math.random() * baseLines.length);
+        const shearShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+
+        baseLines.forEach((line, r) => {
+          // Analogue horizontal scanline shear on the chosen row within/around the slice
+          if (r === shearRow) {
+            for (let c = Math.max(0, sliceStart - 2); c < Math.min(maxLen, sliceEnd + 2); c++) {
+              const srcCol = c - shearShift;
+              nextLines[r][c] = (srcCol >= 0 && srcCol < maxLen) ? line[srcCol] : ' ';
+            }
+          }
+
+          // Localized character static corruption inside the slice
+          for (let c = sliceStart; c < sliceEnd; c++) {
+            const orig = nextLines[r][c];
+            const isInk = orig !== ' ';
+            const prob = isInk ? 0.55 * intensity : 0.14 * intensity;
+            if (Math.random() < prob) {
+              nextLines[r][c] = (isInk && Math.random() < 0.22)
+                ? ' '
+                : GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+            }
+          }
+        });
+      }
+
+      logo.textContent = nextLines.map((chars) => chars.join('')).join('\n');
+    }
+
+    function triggerBurst(intensity = 1) {
+      const frames = 3 + Math.floor(Math.random() * 4);
+      let step = 0;
+
+      function tick() {
+        if (step < frames) {
+          // Occasional brief clean frame mid-burst like an analogue sync recovery
+          if (step > 0 && Math.random() < 0.2) {
+            logo.textContent = baseText;
+          } else {
+            renderCorruptedFrame(intensity);
+          }
+          step++;
+          setTimeout(tick, 45 + Math.random() * 45);
+        } else {
+          logo.textContent = baseText;
+        }
+      }
+      tick();
+    }
+
+    function scheduleLoop() {
+      const delay = 6500 + Math.random() * 7500;
+      setTimeout(() => {
+        triggerBurst(1);
+        if (Math.random() < 0.25) {
+          setTimeout(() => triggerBurst(0.7), 180 + Math.random() * 120);
+        }
+        scheduleLoop();
+      }, delay);
+    }
+
+    setTimeout(() => triggerBurst(0.85), 900);
+    scheduleLoop();
+    logo.addEventListener('mouseenter', () => triggerBurst(1.15));
+  })();
+</script>
+</body>
+</html>
