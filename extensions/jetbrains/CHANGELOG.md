@@ -1,3 +1,11 @@
+# [1.1.0](https://github.com/eliotstocker/MetaStackR/compare/jetbrains-v1.0.0...jetbrains-v1.1.0) (2026-12-05)
+
+
+### Features
+
+* **jetbrains:** hide pointers and add status pane ([d5b9f31](https://github.com/eliotstocker/MetaStackR/commit/d5b9f3169d12136a4616ad47d28a7ffa83cc137f))
+* **vscode:** simplify SCM, status pane and tools ([ce61cf1](https://github.com/eliotstocker/MetaStackR/commit/ce61cf16836853a577817c41e6284165e083b318))
+
 # 1.0.0 (2026-12-05)
 
 
