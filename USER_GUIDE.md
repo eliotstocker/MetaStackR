@@ -30,7 +30,7 @@ Welcome to the **MetaStackr User Guide**. This document provides end-to-end inst
    - [Chrome Extension](#chrome-extension)
    - [VS Code Extension](#vs-code-extension)
    - [JetBrains Plugin](#jetbrains-plugin)
-   - [OpenCode Plugin](#opencode-plugin)
+   - [OpenIDEA Plugin](#openidea-plugin)
 6. [Troubleshooting & Partial Failure Recovery](#troubleshooting--partial-failure-recovery)
 
 ---
@@ -362,14 +362,14 @@ make build-jetbrains
 
 ---
 
-### OpenCode Plugin
+### OpenIDEA Plugin
 
-Located in `extensions/opencode/`. Headless agent plugin that injects `.gitmodules` + MetaStackr rules into the system prompt, blocks mutating `git` commands inside submodules, and exposes `metastackr_*` tools wrapping `git-meta --json`. See [extensions/opencode/README.md](extensions/opencode/README.md).
+Located in `extensions/openidea/`. WebAssembly plugin built for OpenIDEA (`engines.openidea = "^1.4"`): enforces coordinated `git meta` commits via a before-commit check (`submodule-guard`), exposes `status`/`commit`/`push`/`checkout`/`sync` MCP tools to OpenIDEA's built-in MCP server, and renders a native `MetaStackr` status tool window. See [extensions/openidea/README.md](extensions/openidea/README.md).
 
-**Install:** Download `metastackr-opencode.zip` from [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v) or build from source:
+**Install:** Download `metastackr-openidea.oiplugin` from [GitHub Releases](https://github.com/eliotstocker/MetaStackR/releases) (`openidea-v*`) or build from source:
 ```bash
-make build-opencode
-# Output: metastackr-opencode.zip
+make build-openidea
+# Output: metastackr-openidea.oiplugin
 ```
 
 ---
