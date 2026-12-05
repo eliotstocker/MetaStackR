@@ -548,3 +548,179 @@
     align-items: stretch;
   }
 }
+
+.hero-install-row {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-platform {
+  gap: 8px;
+  padding: 9px 15px;
+  font-size: 0.86rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.btn-platform__icon {
+  flex: none;
+}
+
+.btn-platform--github:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.btn-platform--gitlab:hover {
+  border-color: rgba(252, 109, 38, 0.55);
+  background: rgba(252, 109, 38, 0.08);
+}
+
+.btn-platform--gitlab .btn-platform__icon {
+  color: #fc6d26;
+}
+
+.btn-platform--chrome:hover {
+  border-color: rgba(0, 255, 136, 0.55);
+  background: rgba(0, 255, 136, 0.08);
+}
+
+.btn-platform--chrome .btn-platform__icon {
+  color: var(--gradient-from);
+}
+
+.nav-install-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 255, 136, 0.38);
+  background: rgba(0, 255, 136, 0.08);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-install-trigger:hover {
+  background: rgba(0, 255, 136, 0.16);
+  border-color: rgba(0, 255, 136, 0.65);
+}
+
+.nav-install-caret {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.nav-install-popover {
+  min-width: 236px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d1410;
+  color: var(--fg);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+}
+
+@supports not selector(:popover-open) {
+  [popover].nav-install-popover:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.nav-install-popover:is(:popover-open, .\:popover-open) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@supports (position-area: block-end) {
+  .nav-install-popover {
+    inset: auto;
+    margin: 0;
+    margin-block-start: 8px;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .nav-install-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-install-popover {
+    opacity: 0;
+    transition: opacity 0.14s ease, translate 0.14s ease, display 0.14s ease, overlay 0.14s ease;
+    transition-behavior: allow-discrete;
+  }
+
+  @supports selector(:popover-open) {
+    .nav-install-popover {
+      translate: 0 -4px;
+    }
+
+    .nav-install-popover:popover-open {
+      opacity: 1;
+      translate: 0 0;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+  }
+}
+
+.nav-install-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--fg) !important;
+  text-decoration: none !important;
+  transition: background-color 0.14s ease;
+}
+
+.nav-install-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nav-install-item__icon {
+  flex: none;
+}
+
+.nav-install-item--gitlab .nav-install-item__icon {
+  color: #fc6d26;
+}
+
+.nav-install-item--chrome .nav-install-item__icon {
+  color: var(--gradient-from);
+}
+
+.nav-install-item__body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.nav-install-item__title {
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.nav-install-item__sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+}

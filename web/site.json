@@ -14,9 +14,7 @@
   "nav": [
     { "label": "Getting Started", "href": "/getting-started.html" },
     { "label": "How It Works", "href": "/#flow" },
-    { "label": "Chrome Extension", "href": "https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj", "external": true },
     { "label": "CLI", "href": "/#cli" },
-    { "label": "GitHub", "href": "https://github.com/eliotstocker/MetaStackr", "external": true },
-    { "label": "Install GitHub App", "href": "https://github.com/apps/metastackr", "primary": true, "external": true }
+    { "label": "GitHub", "href": "https://github.com/eliotstocker/MetaStackr", "external": true }
   ]
 }

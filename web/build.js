@@ -16,16 +16,27 @@ if (fs.existsSync(INSTALL_SCRIPT_SRC)) {
   console.log(`[site] copied ${INSTALL_SCRIPT_DEST}`)
 }
 
+const navInstallPath = path.join(SITE_DIR, 'snippets', 'nav-install.html')
+const navInstallHtml = fs.existsSync(navInstallPath)
+  ? fs.readFileSync(navInstallPath, 'utf8').trim()
+  : ''
+
 for(const entry of fs.readdirSync(SITE_DIR)) {
   if(!entry.endsWith('.html')) {
     continue
   }
   const htmlPath = path.join(SITE_DIR, entry)
   const raw = fs.readFileSync(htmlPath, 'utf8')
-  const updated = raw.replace(
+  let updated = raw.replace(
     /<link rel="icon"[^\n]*/,
     '<link rel="icon" type="image/png" href="/assets/favicon.png" />'
   )
+  if(navInstallHtml && updated.indexOf('id="nav-install-popover"') < 0) {
+    updated = updated.replace(
+      '</nav>',
+      `      ${navInstallHtml}\n    </nav>`
+    )
+  }
   if(updated !== raw) {
     fs.writeFileSync(htmlPath, updated)
   }

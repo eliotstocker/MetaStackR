@@ -7,9 +7,9 @@
 :::cta
 - `curl -fsSL https://metastac.kr/install.sh | bash`
 - [Getting Started](getting-started.html){.btn-primary}
-- [Install GitHub App](https://github.com/apps/metastackr)
-- [Connect GitLab](https://gitlab.com/oauth/authorize?client_id=81a2a92df4cbfc8d514aa59e1a3a8b33dcbd235a9431508f33bcbb5120ceaa58&redirect_uri=https://api.metastac.kr/oauth/gitlab/callback&response_type=code&scope=api+read_repository+write_repository)
 :::
+
+{{include:snippets/hero-install.html}}
 
 {{include:snippets/demo.html}}
 
