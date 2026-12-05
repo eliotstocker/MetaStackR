@@ -1,6 +1,17 @@
 (function () {
   'use strict';
 
+  let initDebounceTimer = null;
+  let initInFlightKey = null;
+  let lastInitKey = null;
+  let lastInitCompletedAt = 0;
+  let cachedMetaPR = null;
+  let cachedParentMetaPR = null;
+  let cachedMetaPRKey = null;
+  let activePrIdentity = null;
+  let activeServerURL = 'https://api.metastac.kr';
+  let activeTabPollInterval = null;
+
   // GitHub uses Turbo Drive (pjax) to swap page content without full reloads
   document.addEventListener('turbo:load', initialize);
   document.addEventListener('turbo:render', initialize);
@@ -50,6 +61,15 @@
           return text;
         }
       }
+    } else if (document.querySelectorAll) {
+      const branchEls = document.querySelectorAll('a[data-component="BranchName"], [data-component="BranchName"]');
+      if (branchEls && branchEls.length > 0) {
+        const sourceEl = branchEls[branchEls.length - 1];
+        const text = (sourceEl.innerText || sourceEl.textContent || '').trim().split(/\s+/)[0];
+        if (text && !/^[0-9a-f]{7,40}$/i.test(text)) {
+          return text;
+        }
+      }
     }
 
     const headBranchEl = document.querySelector(
@@ -69,13 +89,65 @@
 
 
 
-  // Observe DOM changes to re-inject component if dynamic navigation wipes it out
-  const observer = new MutationObserver(() => {
+  function needsReinjection() {
     const prInfo = getPRInfoFromURL();
-    if (prInfo) {
-      if (!document.getElementById('metastackr-submodules-tab') && !document.getElementById('metastackr-child-pr-banner')) {
+    if (!prInfo) return false;
+    const currentIdentity = `${prInfo.repoFullName}#${prInfo.prNumber}`;
+    if (activePrIdentity && activePrIdentity !== currentIdentity) {
+      return true;
+    }
+    const branchName = getBranchName();
+    const prKey = `${currentIdentity}@${branchName}`;
+    if (cachedMetaPR && cachedMetaPRKey === prKey) {
+      const isParentRepo = cachedMetaPR.meta_repo_full_name
+        ? (cachedMetaPR.meta_repo_full_name.toLowerCase() === prInfo.repoFullName.toLowerCase())
+        : true;
+      if (isParentRepo) {
+        if (!document.getElementById('metastackr-submodules-tab')) return true;
+        if (!document.getElementById('metastackr-sidebar-card')) return true;
+        if (cachedParentMetaPR && !document.getElementById('metastackr-child-pr-banner')) return true;
+        return false;
+      }
+      return !document.getElementById('metastackr-child-pr-banner') || !document.getElementById('metastackr-sidebar-card');
+    }
+    return !document.getElementById('metastackr-submodules-tab') && !document.getElementById('metastackr-child-pr-banner');
+  }
+
+  function scheduleInitialize(delayMs = 150) {
+    if (initDebounceTimer) {
+      clearTimeout(initDebounceTimer);
+    }
+    initDebounceTimer = setTimeout(() => {
+      initDebounceTimer = null;
+      if (needsReinjection()) {
         initialize();
       }
+    }, delayMs);
+  }
+
+  function renderMetaPR(metaPR, repoFullName, prNumber, parentMetaPR) {
+    const isParentRepo = metaPR.meta_repo_full_name
+      ? (metaPR.meta_repo_full_name.toLowerCase() === repoFullName.toLowerCase())
+      : true;
+
+    if (isParentRepo) {
+      // Parent Meta Repo PR -> Inject Submodules Tab & Cascade Merge Sidebar
+      injectSubmodulesTab(metaPR, repoFullName, prNumber);
+      injectParentSidebarCard(metaPR, repoFullName, prNumber);
+      if (parentMetaPR) {
+        injectParentMetaPRBanner(parentMetaPR);
+      }
+    } else {
+      // Child Submodule Repo PR -> Inject Link Banner to Parent Meta PR & Child Sidebar Card
+      injectParentMetaPRBanner(metaPR);
+      injectChildSidebarCard(metaPR);
+    }
+  }
+
+  // Observe DOM changes to re-inject component if dynamic navigation wipes it out
+  const observer = new MutationObserver(() => {
+    if (needsReinjection()) {
+      scheduleInitialize(150);
     }
   });
 
@@ -87,6 +159,12 @@
     const prInfo = getPRInfoFromURL();
     if (!prInfo) return;
 
+    const currentIdentity = `${prInfo.repoFullName}#${prInfo.prNumber}`;
+    if (activePrIdentity && activePrIdentity !== currentIdentity) {
+      resetDOMForNewPR();
+    }
+    activePrIdentity = currentIdentity;
+
     if (window.location.hostname.includes('gitlab.com')) {
       document.body.classList.add('metastackr-gitlab');
       document.body.classList.remove('metastackr-github');
@@ -95,41 +173,47 @@
       document.body.classList.remove('metastackr-gitlab');
     }
 
-    const owner = prInfo.owner;
-    const repo = prInfo.repo;
     const prNumber = prInfo.prNumber;
     const repoFullName = prInfo.repoFullName;
     const branchName = getBranchName();
+    const prKey = `${repoFullName}#${prNumber}@${branchName}`;
 
-    fetchPRStatus(repoFullName, prNumber, branchName, (metaPR) => {
+    if (cachedMetaPR && cachedMetaPRKey === prKey) {
+      renderMetaPR(cachedMetaPR, repoFullName, prNumber, cachedParentMetaPR);
+      return;
+    }
+
+    if (initInFlightKey === prKey) {
+      return;
+    }
+
+    if (lastInitKey === prKey && (Date.now() - lastInitCompletedAt) < 2000) {
+      return;
+    }
+
+    initInFlightKey = prKey;
+    fetchPRStatus(repoFullName, prNumber, branchName, (metaPR, parentMetaPR) => {
+      initInFlightKey = null;
+      lastInitKey = prKey;
+      lastInitCompletedAt = Date.now();
+      const cur = getPRInfoFromURL();
+      if (!cur || `${cur.repoFullName}#${cur.prNumber}` !== currentIdentity) return;
       if (!metaPR) return;
-
-      const isParentRepo = metaPR.meta_repo_full_name
-        ? (metaPR.meta_repo_full_name.toLowerCase() === repoFullName.toLowerCase())
-        : true;
-
-      if (isParentRepo) {
-        // Parent Meta Repo PR -> Inject Submodules Tab & Cascade Merge Sidebar
-        injectSubmodulesTab(metaPR, repoFullName, prNumber);
-        injectParentSidebarCard(metaPR, repoFullName, prNumber);
-      } else {
-        // Child Submodule Repo PR -> Inject Link Banner to Parent Meta PR & Child Sidebar Card
-        injectParentMetaPRBanner(metaPR);
-        injectChildSidebarCard(metaPR);
-      }
+      cachedMetaPR = metaPR;
+      cachedParentMetaPR = parentMetaPR || null;
+      cachedMetaPRKey = prKey;
+      renderMetaPR(metaPR, repoFullName, prNumber, cachedParentMetaPR);
     });
   }
-
-  let activeServerURL = 'https://api.metastac.kr';
 
   function fetchPRStatus(repo, prNumber, branch, callback) {
     console.log('[MetaStackr] Fetching status for repo:', repo, 'pr:', prNumber, 'branch:', branch);
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({ action: 'fetchPRStatus', repo, prNumber, branch }, (response) => {
-        if (!chrome.runtime.lastError && response && response.metaPR) {
+      if (!chrome.runtime.lastError && response && response.metaPR) {
           if (response.serverURL) activeServerURL = response.serverURL;
-          console.log('[MetaStackr] Status response received via background script:', response.metaPR);
-          callback(response.metaPR);
+          console.log('[MetaStackr] Status response received via background script:', response.metaPR, 'parentMetaPR:', response.parentMetaPR || null);
+          callback(response.metaPR, response.parentMetaPR || null);
           return;
         }
         console.log('[MetaStackr] Background script fallback -> running directFetchPRStatus');
@@ -150,11 +234,11 @@
           if (data && data.meta_pr) {
             activeServerURL = serverURL;
             console.log('[MetaStackr Direct Fetch] Received MetaPR:', data.meta_pr);
-            callback(data.meta_pr);
+            callback(data.meta_pr, data.parent_meta_pr || null);
           } else if (nextFallback) {
             nextFallback();
           } else {
-            callback(null);
+            callback(null, null);
           }
         })
         .catch(() => {
@@ -162,7 +246,7 @@
             nextFallback();
           } else {
             console.log('[MetaStackr] Standalone backend not active or repo untracked.');
-            callback(null);
+            callback(null, null);
           }
         });
     };
@@ -181,13 +265,56 @@
     });
   }
 
-  let activeTabPollInterval = null;
-
   function stopTabPolling() {
     if (typeof activeTabPollInterval !== 'undefined' && activeTabPollInterval) {
       clearInterval(activeTabPollInterval);
       activeTabPollInterval = null;
     }
+  }
+
+  function stripSelectedClasses(classNameStr) {
+    return (classNameStr || '')
+      .split(/\s+/)
+      .filter(c => c && c !== 'selected' && c !== 'active' && !/^(?:.*__)?selected__/.test(c))
+      .join(' ');
+  }
+
+  function clearTabSelection(el) {
+    if (!el) return;
+    el.className = stripSelectedClasses(el.className);
+    if (el.removeAttribute) {
+      el.removeAttribute('aria-current');
+    }
+  }
+
+  function findSelectedTabClass(tabList) {
+    if (!tabList || !tabList.querySelectorAll) return '';
+    const tabs = tabList.querySelectorAll('a, li');
+    for (let i = 0; i < tabs.length; i++) {
+      const tokens = (tabs[i].className || '').split(/\s+/);
+      for (let j = 0; j < tokens.length; j++) {
+        if (/^(?:.*__)?selected__/.test(tokens[j])) {
+          return tokens[j];
+        }
+      }
+    }
+    return '';
+  }
+
+  function resetDOMForNewPR() {
+    cleanupMetaStackrPanel();
+    [
+      'metastackr-submodules-panel',
+      'metastackr-submodules-tab-li',
+      'metastackr-submodules-tab',
+      'metastackr-sidebar-card',
+      'metastackr-child-pr-banner'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    });
   }
 
   function cleanupMetaStackrPanel() {
@@ -202,11 +329,21 @@
     }
 
     const sidebar = document.querySelector(
-      '.discussion-sidebar, #partial-discussion-sidebar, [data-component="sidebar"], .js-issue-sidebar, [class*="PageLayout-Sidebar"], ' +
+      '.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [class*="PageLayout-PaneWrapper"], [data-component="sidebar"], .js-issue-sidebar, [class*="PageLayout-Sidebar"], ' +
       'aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner'
     );
     if (sidebar) {
       sidebar.style.display = '';
+    }
+
+    const splitPane = document.querySelector('[class*="PageLayout-PaneWrapper"], #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"]');
+    if (splitPane) {
+      splitPane.style.display = '';
+    }
+
+    const splitContent = document.querySelector('[data-component="SplitPageLayout.Content"], [class*="PageLayout-ContentWrapper"]');
+    if (splitContent) {
+      splitContent.style.display = '';
     }
 
     const contentArea = document.querySelector(
@@ -216,20 +353,19 @@
     if (contentArea) {
       contentArea.style.maxWidth = '';
       contentArea.style.width = '';
-      Array.from(contentArea.children).forEach(child => {
-        if (child.id !== 'metastackr-submodules-panel') {
-          child.style.display = '';
-        }
-      });
+      if (contentArea.children) {
+        Array.from(contentArea.children).forEach(child => {
+          if (child.id !== 'metastackr-submodules-panel') {
+            child.style.display = '';
+          }
+        });
+      }
     }
 
     const subTab = document.getElementById('metastackr-submodules-tab');
     if (subTab) {
-      subTab.classList.remove('selected');
-      subTab.classList.remove('active');
-      subTab.classList.remove('PullRequestHeaderTabNav-module__selected__g5kH0');
-      subTab.removeAttribute('aria-current');
-      if (subTab.parentNode && subTab.parentNode.classList.contains('nav-item')) {
+      clearTabSelection(subTab);
+      if (subTab.parentNode && subTab.parentNode.classList && subTab.parentNode.classList.contains('nav-item')) {
         subTab.parentNode.classList.remove('active');
       }
     }
@@ -251,6 +387,19 @@
   setInterval(() => {
     if (window.location.href !== lastObservedUrl) {
       lastObservedUrl = window.location.href;
+      const prInfo = getPRInfoFromURL();
+      const nextIdentity = prInfo ? `${prInfo.repoFullName}#${prInfo.prNumber}` : null;
+      if (activePrIdentity && nextIdentity !== activePrIdentity) {
+        resetDOMForNewPR();
+        cachedMetaPR = null;
+        cachedParentMetaPR = null;
+        cachedMetaPRKey = null;
+        activePrIdentity = null;
+        if (nextIdentity) {
+          initialize();
+        }
+        return;
+      }
       const subTab = document.getElementById('metastackr-submodules-tab');
       if (subTab && (subTab.classList.contains('selected') || subTab.classList.contains('active'))) {
         if (!window.location.hash.includes('metastackr')) {
@@ -276,6 +425,7 @@
     }
 
     const isNavTab = clickedEl.closest(
+      'nav[aria-label*="Pull request"], [class*="TabNav"], [class*="TabNavList"], [data-telemetry-action^="pull_requests.navigation."], ' +
       '.notes-tab, .commits-tab, .pipelines-tab, .diffs-tab, .merge-request-tabs, .mr-tabs, .nav-tabs, .tabs-wrapper, .tabnav-tabs, .nav-item, .nav-link, [role="tab"], .gl-tab-nav-item'
     );
     if (isNavTab) {
@@ -288,12 +438,19 @@
 
   // --- CHILD REPO: Banner & Sidebar Link back to Root Meta PR ---
 
-  function injectParentMetaPRBanner(metaPR) {
+  function injectParentMetaPRBanner(metaPR, retryCount = 0) {
     if (document.getElementById('metastackr-child-pr-banner')) return;
 
     const parentUrl = getPRUrl(metaPR.meta_repo_full_name, metaPR.pr_number);
-    const header = document.querySelector('header[class*="PageLayout-Header"], #repository-container-header, .gh-header, .detail-page-header, .detail-page-description, .mr-title, [data-testid="mr-title"]');
-    if (!header) return;
+    const repoHeader = document.querySelector('#repository-container-header, .gh-header, .detail-page-header, .detail-page-description, .mr-title, [data-testid="mr-title"]');
+    const splitLayout = document.querySelector('[data-component="SplitPageLayout"]');
+    const pageLayoutHeader = document.querySelector('header[class*="PageLayout-Header"]');
+    if ((!repoHeader || !repoHeader.parentNode) && (!splitLayout || !splitLayout.parentNode) && (!pageLayoutHeader || !pageLayoutHeader.parentNode)) {
+      if (retryCount < 20) {
+        setTimeout(() => injectParentMetaPRBanner(metaPR, retryCount + 1), 150);
+      }
+      return;
+    }
 
     const banner = document.createElement('div');
     banner.id = 'metastackr-child-pr-banner';
@@ -316,13 +473,19 @@
       </div>
     `;
 
-    header.parentNode.insertBefore(banner, header.nextSibling);
+    if (repoHeader && repoHeader.parentNode) {
+      repoHeader.parentNode.insertBefore(banner, repoHeader.nextSibling);
+    } else if (splitLayout && splitLayout.parentNode) {
+      splitLayout.parentNode.insertBefore(banner, splitLayout);
+    } else {
+      pageLayoutHeader.parentNode.insertBefore(banner, pageLayoutHeader.nextSibling);
+    }
   }
 
   function injectChildSidebarCard(metaPR) {
     if (document.getElementById('metastackr-sidebar-card')) return;
 
-    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, [data-component="sidebar"], .js-issue-sidebar, aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner');
+    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [data-component="sidebar"], .js-issue-sidebar, aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner');
     if (!sidebar) return;
 
     const parentUrl = getPRUrl(metaPR.meta_repo_full_name, metaPR.pr_number);
@@ -348,7 +511,8 @@
   // --- PARENT REPO: Submodules Tab & Cascade Merge Sidebar ---
 
   function injectSubmodulesTab(metaPR, repoFullName, prNumber, retryCount = 0) {
-    if (document.getElementById('metastackr-submodules-tab')) {
+    const existingTab = document.getElementById('metastackr-submodules-tab');
+    if (existingTab) {
       const existingCounter = document.querySelector(
         '#metastackr-submodules-tab .gl-badge-content, ' +
         '#metastackr-submodules-tab [data-component="CounterLabel"], ' +
@@ -406,11 +570,26 @@
       const badgeHtml = `<span class="gl-tab-counter-badge gl-badge badge badge-pill sm"><span class="gl-badge-content">${childPRs.length}</span></span>`;
       subTab.innerHTML = `<span>MetaStackr</span> ${badgeHtml}`;
     } else {
-      subTab.className = 'tabnav-tab js-pjax-history-navigate PullRequestHeaderTabNav-module__TabNavLink__JCc1O position-relative flex-shrink-0 text-normal PullRequestHeaderNavigation-module__overrideLineHeight__TeEsl';
+      const sampleTab = tabList ? tabList.querySelector('a') : null;
+      const sampleClasses = sampleTab && sampleTab.className
+        ? stripSelectedClasses(sampleTab.className)
+        : 'tabnav-tab js-pjax-history-navigate position-relative flex-shrink-0 text-normal';
+      subTab.className = sampleClasses || 'tabnav-tab position-relative flex-shrink-0 text-normal';
+
+      const selectedDynClass = findSelectedTabClass(tabList);
+      if (selectedDynClass) {
+        subTab.setAttribute('data-ms-selected-class', selectedDynClass);
+      }
+
+      const sampleCounter = tabList ? tabList.querySelector('[data-component="CounterLabel"], .Counter') : null;
+      const counterClass = (sampleCounter && sampleCounter.className)
+        ? sampleCounter.className
+        : 'ml-2 Counter';
+
       subTab.innerHTML = `
         <svg data-component="Octicon" aria-hidden="true" focusable="false" class="octicon octicon-zap fg-muted mr-2 d-none d-sm-inline-block" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" display="inline-block" overflow="visible" style="vertical-align: text-bottom;">
           <path d="M8.22 1.754a.75.75 0 0 0-1.44 0L4.537 7.033A.75.75 0 0 0 5.228 8.1h2.522l-1.97 6.142a.75.75 0 0 0 1.44 0l2.243-5.279A.75.75 0 0 0 8.772 7.9H6.25l1.97-6.146Z"></path>
-        </svg>MetaStackr<span aria-hidden="true" data-variant="secondary" data-component="CounterLabel" class="ml-2 prc-CounterLabel-CounterLabel-X-kRU Counter">${childPRs.length}</span>
+        </svg>MetaStackr<span aria-hidden="true" data-variant="secondary" data-component="CounterLabel" class="${counterClass}">${childPRs.length}</span>
       `;
     }
 
@@ -429,16 +608,19 @@
 
       window.location.hash = '#metastackr';
 
-      tabList.querySelectorAll('li, a').forEach(t => {
-        if (t !== subTab && t !== tabContainer) {
-          t.classList.remove('selected');
-          t.classList.remove('active');
-          t.classList.remove('PullRequestHeaderTabNav-module__selected__g5kH0');
-          t.removeAttribute('aria-current');
-        }
-      });
+      if (tabList.querySelectorAll) {
+        tabList.querySelectorAll('li, a').forEach(t => {
+          if (t !== subTab && t !== tabContainer) {
+            clearTabSelection(t);
+          }
+        });
+      }
       subTab.classList.add('selected');
       subTab.classList.add('active');
+      const dynSelClass = subTab.getAttribute ? subTab.getAttribute('data-ms-selected-class') : '';
+      if (dynSelClass) {
+        subTab.classList.add(dynSelClass);
+      }
       subTab.setAttribute('aria-current', 'page');
       if (tabContainer !== subTab) {
         tabContainer.classList.add('active');
@@ -452,6 +634,10 @@
       if (prInfo) {
         const branchName = getBranchName();
         fetchPRStatus(prInfo.repoFullName, prInfo.prNumber, branchName, (latestPR) => {
+          const cur = getPRInfoFromURL();
+          if (!cur || cur.repoFullName.toLowerCase() !== prInfo.repoFullName.toLowerCase() || cur.prNumber !== prInfo.prNumber) {
+            return;
+          }
           if (latestPR) {
             metaPR = latestPR;
             showSubmodulesGrid(latestPR, latestPR.child_prs, prInfo.repoFullName);
@@ -470,6 +656,11 @@
         if (prInfoPoll) {
           const branchName = getBranchName();
           fetchPRStatus(prInfoPoll.repoFullName, prInfoPoll.prNumber, branchName, (latestPR) => {
+            const cur = getPRInfoFromURL();
+            if (!cur || cur.repoFullName.toLowerCase() !== prInfoPoll.repoFullName.toLowerCase() || cur.prNumber !== prInfoPoll.prNumber) {
+              stopTabPolling();
+              return;
+            }
             if (latestPR) {
               metaPR = latestPR;
               showSubmodulesGrid(latestPR, latestPR.child_prs, prInfoPoll.repoFullName);
@@ -490,7 +681,8 @@
       : (repoFullName || (window.location.pathname.match(/^\/([^\/]+\/[^\/]+)/) || [])[1]);
 
     let container = document.getElementById('metastackr-submodules-panel');
-    const isAlreadyRendered = !!container && container.dataset.rendered === 'true';
+    const panelPrKey = `${targetRepo || ''}#${metaPR ? (metaPR.pr_number || '') : ''}`;
+    const isAlreadyRendered = !!container && container.dataset.rendered === 'true' && container.dataset.prKey === panelPrKey;
 
     if (!container) {
       container = document.createElement('div');
@@ -502,38 +694,48 @@
     if (prHeader) prHeader.style.display = '';
 
     // Hide sidebar on conversation view so matrix takes 100% width
-    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, [data-component="sidebar"], .js-issue-sidebar, [class*="PageLayout-Sidebar"], aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner');
+    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [class*="PageLayout-PaneWrapper"], [data-component="sidebar"], .js-issue-sidebar, [class*="PageLayout-Sidebar"], aside.right-sidebar, .issuable-sidebar, [data-testid="issuable-sidebar"], .sidebar-wrapper-inner');
     if (sidebar) sidebar.style.display = 'none';
+    const splitPane = document.querySelector('[class*="PageLayout-PaneWrapper"], #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"]');
+    if (splitPane) splitPane.style.display = 'none';
 
-    const tabsContainer = document.querySelector('.merge-request-tabs-container, .js-tabs-affix, .tabs-holder, .tabs-wrapper, .gl-tabs');
-    if (tabsContainer && tabsContainer.parentNode) {
-      if (container.parentNode !== tabsContainer.parentNode) {
-        tabsContainer.parentNode.insertBefore(container, tabsContainer.nextSibling);
+    const splitContent = document.querySelector('[data-component="SplitPageLayout.Content"], [class*="PageLayout-ContentWrapper"]');
+    if (splitContent && splitContent.parentNode) {
+      splitContent.style.display = 'none';
+      if (container.parentNode !== splitContent.parentNode) {
+        splitContent.parentNode.insertBefore(container, splitContent);
       }
     } else {
-      let tabList = document.querySelector(
-        '[class*="TabNavList"], nav[aria-label*="Pull request"] > div, nav[aria-label*="Pull request"] > ul, nav[aria-label*="Pull request navigation"] > div, nav[aria-label*="Pull request navigation"] > ul, .tabnav-tabs, ' +
-        'ul.mr-tabs, ul.nav-tabs, nav.tabs-wrapper, .merge-request-tabs, [data-testid="mr-tabs"], .gl-tabs-nav, ul.gl-tabs-nav, [role="tablist"]'
-      );
-      if (!tabList) {
-        const anyTabLink = document.querySelector('.notes-tab, .commits-tab, .pipelines-tab, .diffs-tab, .gl-tab-nav-item, a[href*="#notes"], a[href*="#diffs"]');
-        if (anyTabLink) {
-          tabList = anyTabLink.closest('ul, nav, [role="tablist"]') || anyTabLink.parentElement;
-        }
-      }
-
-      if (tabList && tabList.parentNode) {
-        const insertTarget = tabList.closest('.merge-request-tabs, .tabs-holder, .tabs-wrapper, .gl-tabs-nav, .nav-tabs, [role="tablist"]') || tabList;
-        if (insertTarget.parentNode && container.parentNode !== insertTarget.parentNode) {
-          insertTarget.parentNode.insertBefore(container, insertTarget.nextSibling);
+      const tabsContainer = document.querySelector('.merge-request-tabs-container, .js-tabs-affix, .tabs-holder, .tabs-wrapper, .gl-tabs');
+      if (tabsContainer && tabsContainer.parentNode) {
+        if (container.parentNode !== tabsContainer.parentNode) {
+          tabsContainer.parentNode.insertBefore(container, tabsContainer.nextSibling);
         }
       } else {
-        const contentArea = document.querySelector(
-          '[class*="PageLayoutContent"], [class*="PageLayout-Content"], .diff-view, .js-diff-container, #files, #discussion_bucket, .js-pull-discussion-timeline, #commits_bucket, #checks_bucket, .Layout-main, ' +
-          '.merge-request-details, .issuable-details, .tab-content, #content-body, .content-wrapper'
+        let tabList = document.querySelector(
+          '[class*="TabNavList"], nav[aria-label*="Pull request"] > div, nav[aria-label*="Pull request"] > ul, nav[aria-label*="Pull request navigation"] > div, nav[aria-label*="Pull request navigation"] > ul, .tabnav-tabs, ' +
+          'ul.mr-tabs, ul.nav-tabs, nav.tabs-wrapper, .merge-request-tabs, [data-testid="mr-tabs"], .gl-tabs-nav, ul.gl-tabs-nav, [role="tablist"]'
         );
-        if (contentArea && container.parentNode !== contentArea) {
-          contentArea.appendChild(container);
+        if (!tabList) {
+          const anyTabLink = document.querySelector('.notes-tab, .commits-tab, .pipelines-tab, .diffs-tab, .gl-tab-nav-item, a[href*="#notes"], a[href*="#diffs"]');
+          if (anyTabLink) {
+            tabList = anyTabLink.closest('ul, nav, [role="tablist"]') || anyTabLink.parentElement;
+          }
+        }
+
+        if (tabList && tabList.parentNode) {
+          const insertTarget = tabList.closest('.merge-request-tabs, .tabs-holder, .tabs-wrapper, .gl-tabs-nav, .nav-tabs, [role="tablist"]') || tabList;
+          if (insertTarget.parentNode && container.parentNode !== insertTarget.parentNode) {
+            insertTarget.parentNode.insertBefore(container, insertTarget.nextSibling);
+          }
+        } else {
+          const contentArea = document.querySelector(
+            '[class*="PageLayoutContent"], [class*="PageLayout-Content"], .diff-view, .js-diff-container, #files, #discussion_bucket, .js-pull-discussion-timeline, #commits_bucket, #checks_bucket, .Layout-main, ' +
+            '.merge-request-details, .issuable-details, .tab-content, #content-body, .content-wrapper'
+          );
+          if (contentArea && container.parentNode !== contentArea) {
+            contentArea.appendChild(container);
+          }
         }
       }
     }
@@ -627,8 +829,7 @@
     }
 
     container.dataset.rendered = 'true';
-
-    container.dataset.rendered = 'true';
+    container.dataset.prKey = panelPrKey;
 
     container.innerHTML = `
       <div class="metastackr-box">
@@ -858,11 +1059,16 @@
     }
   }
 
-  function injectParentSidebarCard(metaPR, repoFullName, prNumber) {
+  function injectParentSidebarCard(metaPR, repoFullName, prNumber, retryCount = 0) {
     if (document.getElementById('metastackr-sidebar-card')) return;
 
-    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, [data-component="sidebar"], .js-issue-sidebar');
-    if (!sidebar) return;
+    const sidebar = document.querySelector('.discussion-sidebar, #partial-discussion-sidebar, #pr-conversation-sidebar, [data-component="SplitPageLayout.Pane"], [data-component="sidebar"], .js-issue-sidebar');
+    if (!sidebar) {
+      if (retryCount < 20) {
+        setTimeout(() => injectParentSidebarCard(metaPR, repoFullName, prNumber, retryCount + 1), 150);
+      }
+      return;
+    }
 
     const status = (metaPR.status || 'Open').toUpperCase();
     const isFailed = status === 'FAILED' || status === 'FAILED_PARTIAL';
@@ -926,5 +1132,18 @@
           });
       });
     }
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      getPRUrl,
+      getPRInfoFromURL,
+      getBranchName,
+      injectSubmodulesTab,
+      injectParentSidebarCard,
+      injectParentMetaPRBanner,
+      injectChildSidebarCard,
+      cleanupMetaStackrPanel
+    };
   }
 })();

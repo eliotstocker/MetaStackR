@@ -15,6 +15,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -50,9 +51,16 @@ func NewGitHubClient(token string) *GitHubClient {
 	return &GitHubClient{
 		token:      token,
 		baseURL:    "https://api.github.com",
-		httpClient: &http.Client{},
+		httpClient: &http.Client{Timeout: 10 * time.Second},
 		tokenCache: make(map[int64]cachedToken),
 	}
+}
+
+func (c *GitHubClient) HTTPClient() *http.Client {
+	if c != nil && c.httpClient != nil {
+		return c.httpClient
+	}
+	return http.DefaultClient
 }
 
 func (c *GitHubClient) SetRepository(repo *db.Repository) {
@@ -137,7 +145,7 @@ func (c *GitHubClient) HasAppAccessToRepo(ctx context.Context, repoFullName stri
 	req.Header.Set("Authorization", "Bearer "+jwtStr)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return false, 0
 	}
@@ -175,7 +183,7 @@ func (c *GitHubClient) HasAppInstalledOnAccount(ctx context.Context, owner strin
 		req.Header.Set("Authorization", "Bearer "+jwtStr)
 		req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-		resp, err := c.httpClient.Do(req)
+		resp, err := c.HTTPClient().Do(req)
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
@@ -239,7 +247,7 @@ func (c *GitHubClient) GetInstallationToken(ctx context.Context, installationID 
 	req.Header.Set("Authorization", "Bearer "+jwtStr)
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		log.Printf("[auth] HTTP client error requesting token: %v", err)
 		return "", fmt.Errorf("failed to request installation token: %w", err)
@@ -362,7 +370,7 @@ func (c *GitHubClient) GetInstallationTokenForRepo(ctx context.Context, repoFull
 		if err == nil {
 			req.Header.Set("Authorization", "Bearer "+jwtStr)
 			req.Header.Set("Accept", "application/vnd.github+json")
-			if resp, err := c.httpClient.Do(req); err == nil {
+			if resp, err := c.HTTPClient().Do(req); err == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
 					var instResp struct {
@@ -438,7 +446,7 @@ func (c *GitHubClient) UpdateMetaCheckRun(ctx context.Context, metaRepo string, 
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to post check run to GitHub: %w", err)
 	}
@@ -468,7 +476,7 @@ func (c *GitHubClient) GetPRHeadSHA(ctx context.Context, repoFullName string, pr
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -517,7 +525,7 @@ func (c *GitHubClient) GetOpenPRForBranch(ctx context.Context, repoFullName stri
 	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return 0, "", false, err
 	}
@@ -528,7 +536,7 @@ func (c *GitHubClient) GetOpenPRForBranch(ctx context.Context, repoFullName stri
 		fallbackReq, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 		fallbackReq.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 		fallbackReq.Header.Set("Accept", "application/vnd.github.v3+json")
-		if fallbackResp, fallbackErr := c.httpClient.Do(fallbackReq); fallbackErr == nil {
+		if fallbackResp, fallbackErr := c.HTTPClient().Do(fallbackReq); fallbackErr == nil {
 			defer fallbackResp.Body.Close()
 			if fallbackResp.StatusCode >= 200 && fallbackResp.StatusCode < 300 {
 				resp = fallbackResp
@@ -657,7 +665,7 @@ func (c *GitHubClient) EnsureChildPRComment(ctx context.Context, childRepo strin
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to list issue comments: %w", err)
 	}
@@ -688,7 +696,7 @@ func (c *GitHubClient) EnsureChildPRComment(ctx context.Context, childRepo strin
 	postReq.Header.Set("Accept", "application/vnd.github+json")
 	postReq.Header.Set("Content-Type", "application/json")
 
-	postResp, err := c.httpClient.Do(postReq)
+	postResp, err := c.HTTPClient().Do(postReq)
 	if err != nil {
 		return fmt.Errorf("failed to post comment: %w", err)
 	}
@@ -730,7 +738,7 @@ func (c *GitHubClient) EnsureRootPRDescriptionBody(ctx context.Context, metaRepo
 	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to fetch PR description: %w", err)
 	}
@@ -740,7 +748,7 @@ func (c *GitHubClient) EnsureRootPRDescriptionBody(ctx context.Context, metaRepo
 		retryReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, prURL, nil)
 		retryReq.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 		retryReq.Header.Set("Accept", "application/vnd.github.v3+json")
-		if retryResp, retryErr := c.httpClient.Do(retryReq); retryErr == nil {
+		if retryResp, retryErr := c.HTTPClient().Do(retryReq); retryErr == nil {
 			defer retryResp.Body.Close()
 			if retryResp.StatusCode >= 200 && retryResp.StatusCode < 300 {
 				resp = retryResp
@@ -787,7 +795,7 @@ func (c *GitHubClient) EnsureRootPRDescriptionBody(ctx context.Context, metaRepo
 		patchReq.Header.Set("Accept", "application/vnd.github.v3+json")
 		patchReq.Header.Set("Content-Type", "application/json")
 
-		patchResp, err := c.httpClient.Do(patchReq)
+		patchResp, err := c.HTTPClient().Do(patchReq)
 		if err == nil {
 			defer patchResp.Body.Close()
 			if patchResp.StatusCode == http.StatusForbidden && token != gitutils.GetGHToken() && gitutils.GetGHToken() != "" {
@@ -795,7 +803,7 @@ func (c *GitHubClient) EnsureRootPRDescriptionBody(ctx context.Context, metaRepo
 				retryPatch.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 				retryPatch.Header.Set("Accept", "application/vnd.github.v3+json")
 				retryPatch.Header.Set("Content-Type", "application/json")
-				if rResp, rErr := c.httpClient.Do(retryPatch); rErr == nil {
+				if rResp, rErr := c.HTTPClient().Do(retryPatch); rErr == nil {
 					rResp.Body.Close()
 				}
 			}
@@ -825,7 +833,7 @@ func (c *GitHubClient) CleanupRootPRComments(ctx context.Context, metaRepo strin
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -835,7 +843,7 @@ func (c *GitHubClient) CleanupRootPRComments(ctx context.Context, metaRepo strin
 		retryReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil)
 		retryReq.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 		retryReq.Header.Set("Accept", "application/vnd.github.v3+json")
-		if retryResp, retryErr := c.httpClient.Do(retryReq); retryErr == nil {
+		if retryResp, retryErr := c.HTTPClient().Do(retryReq); retryErr == nil {
 			defer retryResp.Body.Close()
 			if retryResp.StatusCode >= 200 && retryResp.StatusCode < 300 {
 				resp = retryResp
@@ -856,7 +864,7 @@ func (c *GitHubClient) CleanupRootPRComments(ctx context.Context, metaRepo strin
 					delReq, _ := http.NewRequestWithContext(ctx, http.MethodDelete, delURL, nil)
 					delReq.Header.Set("Authorization", "Bearer "+token)
 					delReq.Header.Set("Accept", "application/vnd.github.v3+json")
-					if delResp, err := c.httpClient.Do(delReq); err == nil {
+					if delResp, err := c.HTTPClient().Do(delReq); err == nil {
 						delResp.Body.Close()
 					}
 				}
@@ -893,7 +901,7 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to list issue comments: %w", err)
 	}
@@ -903,7 +911,7 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 		retryReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil)
 		retryReq.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 		retryReq.Header.Set("Accept", "application/vnd.github.v3+json")
-		if retryResp, retryErr := c.httpClient.Do(retryReq); retryErr == nil {
+		if retryResp, retryErr := c.HTTPClient().Do(retryReq); retryErr == nil {
 			defer retryResp.Body.Close()
 			if retryResp.StatusCode >= 200 && retryResp.StatusCode < 300 {
 				resp = retryResp
@@ -930,14 +938,14 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 							patchReq.Header.Set("Authorization", "Bearer "+token)
 							patchReq.Header.Set("Accept", "application/vnd.github.v3+json")
 							patchReq.Header.Set("Content-Type", "application/json")
-							if patchResp, err := c.httpClient.Do(patchReq); err == nil {
+							if patchResp, err := c.HTTPClient().Do(patchReq); err == nil {
 								defer patchResp.Body.Close()
 								if patchResp.StatusCode == http.StatusForbidden && token != gitutils.GetGHToken() && gitutils.GetGHToken() != "" {
 									retryPatch, _ := http.NewRequestWithContext(ctx, http.MethodPatch, patchURL, bytes.NewReader(patchBytes))
 									retryPatch.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 									retryPatch.Header.Set("Accept", "application/vnd.github.v3+json")
 									retryPatch.Header.Set("Content-Type", "application/json")
-									if rResp, rErr := c.httpClient.Do(retryPatch); rErr == nil {
+									if rResp, rErr := c.HTTPClient().Do(retryPatch); rErr == nil {
 										rResp.Body.Close()
 									}
 								}
@@ -950,7 +958,7 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 						delReq, _ := http.NewRequestWithContext(ctx, http.MethodDelete, delURL, nil)
 						delReq.Header.Set("Authorization", "Bearer "+token)
 						delReq.Header.Set("Accept", "application/vnd.github.v3+json")
-						if delResp, err := c.httpClient.Do(delReq); err == nil {
+						if delResp, err := c.HTTPClient().Do(delReq); err == nil {
 							delResp.Body.Close()
 						}
 					}
@@ -973,7 +981,7 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 	postReq.Header.Set("Accept", "application/vnd.github+json")
 	postReq.Header.Set("Content-Type", "application/json")
 
-	postResp, err := c.httpClient.Do(postReq)
+	postResp, err := c.HTTPClient().Do(postReq)
 	if err != nil {
 		return fmt.Errorf("failed to post comment: %w", err)
 	}
@@ -985,7 +993,7 @@ func (c *GitHubClient) EnsureRootPRComment(ctx context.Context, metaRepo string,
 		retryReq.Header.Set("Authorization", "Bearer "+gitutils.GetGHToken())
 		retryReq.Header.Set("Accept", "application/vnd.github+json")
 		retryReq.Header.Set("Content-Type", "application/json")
-		if retryResp, retryErr := c.httpClient.Do(retryReq); retryErr == nil {
+		if retryResp, retryErr := c.HTTPClient().Do(retryReq); retryErr == nil {
 			defer retryResp.Body.Close()
 			if retryResp.StatusCode >= 200 && retryResp.StatusCode < 300 {
 				log.Printf("[comments] Posted root Meta PR comment on %s#%d (via PAT fallback)", metaRepo, prNumber)
@@ -1024,7 +1032,7 @@ func (c *GitHubClient) HasApprovedReview(ctx context.Context, repoFullName strin
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return false, fmt.Errorf("failed to fetch PR reviews: %w", err)
 	}
@@ -1079,7 +1087,7 @@ func (c *GitHubClient) AreRequiredChecksPassing(ctx context.Context, repoFullNam
 
 	passedChecks := make(map[string]bool)
 
-	if resp, err := c.httpClient.Do(req); err == nil {
+	if resp, err := c.HTTPClient().Do(req); err == nil {
 		defer resp.Body.Close()
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			var checkRunsResp struct {
@@ -1106,7 +1114,7 @@ func (c *GitHubClient) AreRequiredChecksPassing(ctx context.Context, repoFullNam
 			reqStatus.Header.Set("Authorization", "Bearer "+token)
 		}
 		reqStatus.Header.Set("Accept", "application/vnd.github+json")
-		if respStatus, err := c.httpClient.Do(reqStatus); err == nil {
+		if respStatus, err := c.HTTPClient().Do(reqStatus); err == nil {
 			defer respStatus.Body.Close()
 			if respStatus.StatusCode >= 200 && respStatus.StatusCode < 300 {
 				var statusResp struct {
@@ -1251,7 +1259,7 @@ func (c *GitHubClient) GetBranchHeadSHA(ctx context.Context, repoFullName string
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -1277,7 +1285,7 @@ func (c *GitHubClient) doRequestWithPATFallback(ctx context.Context, req *http.R
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.HTTPClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -1294,7 +1302,7 @@ func (c *GitHubClient) doRequestWithPATFallback(ctx context.Context, req *http.R
 				retryReq.Header[k] = v
 			}
 			retryReq.Header.Set("Authorization", "Bearer "+pat)
-			if rResp, rErr := c.httpClient.Do(retryReq); rErr == nil {
+			if rResp, rErr := c.HTTPClient().Do(retryReq); rErr == nil {
 				return rResp, nil
 			}
 		}
@@ -1302,30 +1310,99 @@ func (c *GitHubClient) doRequestWithPATFallback(ctx context.Context, req *http.R
 	return resp, nil
 }
 
-func ParseGitmodules(content string) map[string]string {
-	res := make(map[string]string)
-	lines := strings.Split(content, "\n")
-	var currentPath string
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "path =") {
-			currentPath = strings.TrimSpace(strings.TrimPrefix(line, "path ="))
-		} else if strings.HasPrefix(line, "url =") && currentPath != "" {
-			rawURL := strings.TrimSpace(strings.TrimPrefix(line, "url ="))
-			rawURL = strings.TrimSuffix(rawURL, ".git")
+type GitmoduleEntry struct {
+	Path string
+	Repo string
+}
+
+func ParseGitmodulesEntries(content string) []GitmoduleEntry {
+	var entries []GitmoduleEntry
+	var currentPath, currentURL string
+	flush := func() {
+		if currentPath != "" && currentURL != "" {
+			rawURL := strings.TrimSuffix(currentURL, ".git")
 			parts := strings.Split(rawURL, "/")
 			if len(parts) >= 2 {
 				repoFullName := fmt.Sprintf("%s/%s", parts[len(parts)-2], parts[len(parts)-1])
 				if idx := strings.Index(repoFullName, ":"); idx != -1 {
 					repoFullName = repoFullName[idx+1:]
 				}
-				res[strings.ToLower(repoFullName)] = currentPath
-				res[strings.ToLower(currentPath)] = currentPath
+				entries = append(entries, GitmoduleEntry{
+					Path: currentPath,
+					Repo: repoFullName,
+				})
 			}
-			currentPath = ""
+		}
+		currentPath = ""
+		currentURL = ""
+	}
+	for _, line := range strings.Split(content, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[submodule ") {
+			flush()
+			continue
+		}
+		if strings.HasPrefix(line, "path =") {
+			currentPath = strings.TrimSpace(strings.TrimPrefix(line, "path ="))
+		} else if strings.HasPrefix(line, "url =") {
+			currentURL = strings.TrimSpace(strings.TrimPrefix(line, "url ="))
 		}
 	}
+	flush()
+	return entries
+}
+
+func ParseGitmodules(content string) map[string]string {
+	res := make(map[string]string)
+	for _, e := range ParseGitmodulesEntries(content) {
+		res[strings.ToLower(e.Repo)] = e.Path
+		res[strings.ToLower(e.Path)] = e.Path
+	}
 	return res
+}
+
+func (c *GitHubClient) GetGitmodulesEntries(ctx context.Context, repoFullName string, branchName string, instID int64) ([]GitmoduleEntry, error) {
+	token, err := c.GetInstallationTokenForRepo(ctx, repoFullName, instID)
+	if err != nil || token == "" {
+		token = c.token
+	}
+
+	var refsToTry []string
+	if branchName != "" {
+		refsToTry = append(refsToTry, branchName)
+	}
+	if branchName != "main" {
+		refsToTry = append(refsToTry, "main")
+	}
+
+	var lastErr error
+	for _, ref := range refsToTry {
+		gitmodulesURL := fmt.Sprintf("%s/repos/%s/contents/.gitmodules?ref=%s", c.baseURL, repoFullName, url.QueryEscape(ref))
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, gitmodulesURL, nil)
+		if reqErr != nil {
+			lastErr = reqErr
+			continue
+		}
+		req.Header.Set("Accept", "application/vnd.github.v3.raw")
+		resp, doErr := c.doRequestWithPATFallback(ctx, req, token, nil)
+		if doErr != nil {
+			lastErr = doErr
+			continue
+		}
+		bodyBytes, readErr := io.ReadAll(resp.Body)
+		statusCode := resp.StatusCode
+		resp.Body.Close()
+
+		if statusCode == http.StatusOK && readErr == nil {
+			return ParseGitmodulesEntries(string(bodyBytes)), nil
+		}
+		if statusCode == http.StatusNotFound {
+			lastErr = nil
+			continue
+		}
+		lastErr = fmt.Errorf("HTTP %d fetching .gitmodules for %s@%s", statusCode, repoFullName, ref)
+	}
+	return nil, lastErr
 }
 
 func (c *GitHubClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repoFullName string, branchName string, updates []SubmodulePointerUpdate, instID int64) error {
@@ -1410,6 +1487,18 @@ func (c *GitHubClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 	}
 	var treeItems []treeItem
 	for _, up := range updates {
+		treePath := ""
+		if mappedPath, ok := pathMap[strings.ToLower(up.SubmoduleRepo)]; ok && mappedPath != "" {
+			treePath = mappedPath
+		} else if mappedPath, ok := pathMap[strings.ToLower(up.SubmodulePath)]; ok && mappedPath != "" {
+			treePath = mappedPath
+		} else if len(pathMap) == 0 {
+			treePath = up.SubmodulePath
+		}
+		if treePath == "" {
+			continue
+		}
+
 		shaToUse := up.NewCommitSHA
 		subRepoName := up.SubmoduleRepo
 		if subRepoName == "" {
@@ -1418,11 +1507,7 @@ func (c *GitHubClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 		if mainSHA, err := c.GetBranchHeadSHA(ctx, subRepoName, "main", instID); err == nil && mainSHA != "" {
 			shaToUse = mainSHA
 		}
-		treePath := up.SubmodulePath
-		if mappedPath, ok := pathMap[strings.ToLower(up.SubmodulePath)]; ok {
-			treePath = mappedPath
-		}
-		if shaToUse != "" && treePath != "" {
+		if shaToUse != "" {
 			treeItems = append(treeItems, treeItem{
 				Path: treePath,
 				Mode: "160000",
@@ -1430,6 +1515,9 @@ func (c *GitHubClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 				SHA:  shaToUse,
 			})
 		}
+	}
+	if len(treeItems) == 0 {
+		return nil
 	}
 
 	treeReqBody, _ := json.Marshal(map[string]interface{}{
@@ -1455,6 +1543,9 @@ func (c *GitHubClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 		return err
 	}
 	newTreeSHA := postTreeResp.SHA
+	if newTreeSHA != "" && newTreeSHA == baseTreeSHA {
+		return nil
+	}
 
 	// 4. Create new git commit with updated tree
 	newCommitBody, _ := json.Marshal(map[string]interface{}{

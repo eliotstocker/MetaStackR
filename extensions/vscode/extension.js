@@ -678,5 +678,11 @@ function deactivate() {}
 
 module.exports = {
     activate,
-    deactivate
+    deactivate,
+    isRepoInitialized,
+    createResourceState,
+    runGitMetaCmd,
+    getRepoForPath,
+    getSubmodulePaths,
+    setUninitializedState
 };

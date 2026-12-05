@@ -1,5 +1,6 @@
 plugins {
     id("java")
+    id("jacoco")
     id("org.jetbrains.kotlin.jvm") version "1.9.22"
     id("org.jetbrains.intellij") version "1.17.2"
 }
@@ -19,7 +20,25 @@ intellij {
     plugins.set(listOf("git4idea"))
 }
 
+dependencies {
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.0")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.10.0")
+}
+
 tasks {
+    test {
+        useJUnitPlatform()
+        finalizedBy(jacocoTestReport)
+    }
+
+    jacocoTestReport {
+        dependsOn(test)
+        reports {
+            xml.required.set(true)
+            html.required.set(true)
+        }
+    }
+
     patchPluginXml {
         sinceBuild.set("233")
         untilBuild.set("242.*")

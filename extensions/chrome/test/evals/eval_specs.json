@@ -1,0 +1,102 @@
+[
+  {
+    "id": "github_root_pr_tab_selected",
+    "name": "GitHub Root Meta PR with MetaStackr Tab Active",
+    "description": "The MetaStackr tab is selected and active. No other tabs (e.g. Conversation, Commits, Files changed) are selected. The MetaStackr submodule matrix table is visible on screen showing two sub PRs with status badges. No other PR discussion timeline UI is visible, just the main header of the PR, the MetaStackr tab, the matrix table, and the page footer.",
+    "page_type": "github_pull_request",
+    "expected_elements": [
+      "#metastackr-submodules-tab.selected",
+      "#metastackr-submodules-panel",
+      ".metastackr-grid",
+      ".status-badge"
+    ],
+    "forbidden_elements": [
+      ".discussion-timeline:not([style*='display: none'])"
+    ]
+  },
+  {
+    "id": "github_root_pr_sidebar_card",
+    "name": "GitHub Root Meta PR Sidebar Card Injected",
+    "description": "The MetaStackr parent status card is rendered in the GitHub sidebar showing cascade merge policy rules and status indicators.",
+    "page_type": "github_pull_request_sidebar",
+    "expected_elements": [
+      ".metastackr-parent-sidebar-card",
+      "#metastackr-retry-merge-btn",
+      ".metastackr-policy-checkbox"
+    ],
+    "forbidden_elements": []
+  },
+  {
+    "id": "github_child_pr_banner",
+    "name": "GitHub Child Submodule PR Banner Injected",
+    "description": "The MetaStackr child PR banner is injected near top header displaying 'Child PR linked to Parent Meta PR: owner/meta#55' with a clear action button pointing to the parent root PR.",
+    "page_type": "github_child_pull_request",
+    "expected_elements": [
+      "#metastackr-child-pr-banner",
+      ".metastackr-banner-inner",
+      "a[href*='/pull/55']"
+    ],
+    "forbidden_elements": []
+  },
+  {
+    "id": "github_child_pr_sidebar",
+    "name": "GitHub Child Submodule PR Sidebar Widget Injected",
+    "description": "The MetaStackr child PR status card is rendered in GitHub sidebar showing link to parent Meta PR.",
+    "page_type": "github_child_pull_request_sidebar",
+    "expected_elements": [
+      "#metastackr-child-sidebar-card",
+      "a[href*='/pull/55']"
+    ],
+    "forbidden_elements": []
+  },
+  {
+    "id": "gitlab_root_mr_tab_selected",
+    "name": "GitLab Root Meta MR with MetaStackr Tab Active",
+    "description": "The MetaStackr tab is selected and active on GitLab with gl-badge counter. No other tabs are selected. The MetaStackr submodule matrix table is visible on screen showing sub MRs with status badges. No other MR discussion thread UI is visible.",
+    "page_type": "gitlab_merge_request",
+    "expected_elements": [
+      "#metastackr-submodules-tab.active",
+      "#metastackr-submodules-panel",
+      ".gl-tab-counter-badge",
+      ".metastackr-grid"
+    ],
+    "forbidden_elements": [
+      ".mr-discussion-notes:not([style*='display: none'])"
+    ]
+  },
+  {
+    "id": "gitlab_root_mr_sidebar_card",
+    "name": "GitLab Root Meta MR Sidebar Policy Card Injected",
+    "description": "The MetaStackr policy popout card is rendered in the GitLab issuable-sidebar showing auto-merge rules and retry merge controls.",
+    "page_type": "gitlab_merge_request_sidebar",
+    "expected_elements": [
+      ".metastackr-gitlab-popout",
+      "#metastackr-retry-merge-btn",
+      "#metastackr-submodule-only-chk"
+    ],
+    "forbidden_elements": []
+  },
+  {
+    "id": "gitlab_child_mr_banner",
+    "name": "GitLab Child Submodule MR Banner Injected",
+    "description": "The MetaStackr child MR banner is injected in the GitLab header displaying 'Child PR linked to Parent Meta PR: owner/meta!55' with a button to view root Meta MR.",
+    "page_type": "gitlab_child_merge_request",
+    "expected_elements": [
+      "#metastackr-child-pr-banner",
+      ".metastackr-banner-inner",
+      "a[href*='merge_requests/55']"
+    ],
+    "forbidden_elements": []
+  },
+  {
+    "id": "gitlab_child_mr_sidebar",
+    "name": "GitLab Child Submodule MR Sidebar Widget Injected",
+    "description": "The MetaStackr child status card is rendered in GitLab issuable-sidebar showing link to parent Meta MR.",
+    "page_type": "gitlab_child_merge_request_sidebar",
+    "expected_elements": [
+      "#metastackr-child-sidebar-card",
+      "a[href*='merge_requests/55']"
+    ],
+    "forbidden_elements": []
+  }
+]

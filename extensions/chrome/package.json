@@ -1,0 +1,12 @@
+{
+  "name": "metastackr-chrome",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MetaStackr Chrome Browser Extension",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:live": "node --test test/live_vcs.test.js",
+    "test:eval": "node test/evals/runner.js && node test/evals/evaluator.js",
+    "coverage": "node --test --experimental-test-coverage test/*.test.js"
+  }
+}

@@ -297,6 +297,47 @@ func (r *Repository) GetMetaPRByRepoAndBranch(ctx context.Context, repoFullName,
 	return pr, nil
 }
 
+func (r *Repository) GetMetaPRsByBranch(ctx context.Context, branchName string) ([]MetaPR, error) {
+	if branchName == "" {
+		return nil, nil
+	}
+	query := `
+		SELECT id, meta_repo_id, pr_number, branch_name, base_branch, merge_method, head_sha, status, lock_version, created_at, updated_at
+		FROM meta_prs
+		WHERE branch_name = $1
+		ORDER BY created_at ASC
+	`
+	rows, err := r.db.QueryContext(ctx, query, branchName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list meta_prs by branch: %w", err)
+	}
+	defer rows.Close()
+
+	var results []MetaPR
+	for rows.Next() {
+		var pr MetaPR
+		if err := rows.Scan(
+			&pr.ID, &pr.MetaRepoID, &pr.PRNumber, &pr.BranchName, &pr.BaseBranch, &pr.MergeMethod, &pr.HeadSHA, &pr.Status, &pr.LockVersion, &pr.CreatedAt, &pr.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan meta_pr row: %w", err)
+		}
+		results = append(results, pr)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows error listing meta_prs by branch: %w", err)
+	}
+
+	for i := range results {
+		children, err := r.GetChildPRsByMetaPRID(ctx, results[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		results[i].ChildPRs = children
+	}
+
+	return results, nil
+}
+
 func (r *Repository) GetMetaPRByAnyBranch(ctx context.Context, branchName string) (*MetaPR, error) {
 	query := `
 		SELECT id, meta_repo_id, pr_number, branch_name, base_branch, merge_method, head_sha, status, lock_version, created_at, updated_at
@@ -629,24 +670,49 @@ func (r *Repository) GetPendingReconcileMetaPRs(ctx context.Context) ([]MetaPR, 
 	return results, nil
 }
 
-func (r *Repository) GetChildPRByRepoAndNumber(ctx context.Context, childRepo string, prNumber int) (*ChildPR, error) {
+func (r *Repository) GetChildPRsByRepoAndNumber(ctx context.Context, childRepo string, prNumber int) ([]ChildPR, error) {
 	query := `
 		SELECT id, meta_pr_id, submodule_path, repo_full_name, pr_number, head_sha, status, depth_level, created_at
 		FROM child_prs
 		WHERE (repo_full_name = $1 OR submodule_path = $1) AND pr_number = $2
+		ORDER BY (SELECT COUNT(*) FROM child_prs cp2 WHERE cp2.meta_pr_id = child_prs.meta_pr_id) DESC, created_at ASC
 	`
-	child := &ChildPR{}
-	err := r.db.QueryRowContext(ctx, query, childRepo, prNumber).Scan(
-		&child.ID, &child.MetaPRID, &child.SubmodulePath, &child.RepoFullName, &child.PRNumber,
-		&child.HeadSHA, &child.Status, &child.DepthLevel, &child.CreatedAt,
-	)
+	rows, err := r.db.QueryContext(ctx, query, childRepo, prNumber)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	return child, nil
+	defer rows.Close()
+
+	var children []ChildPR
+	for rows.Next() {
+		var child ChildPR
+		if err := rows.Scan(
+			&child.ID, &child.MetaPRID, &child.SubmodulePath, &child.RepoFullName, &child.PRNumber,
+			&child.HeadSHA, &child.Status, &child.DepthLevel, &child.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		children = append(children, child)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return children, nil
+}
+
+func (r *Repository) GetChildPRByRepoAndNumber(ctx context.Context, childRepo string, prNumber int) (*ChildPR, error) {
+	children, err := r.GetChildPRsByRepoAndNumber(ctx, childRepo, prNumber)
+	if err != nil {
+		return nil, err
+	}
+	if len(children) == 0 {
+		return nil, ErrNotFound
+	}
+	child := children[0]
+	return &child, nil
 }
 
 func (r *Repository) GetCachedInstallationToken(ctx context.Context, installationID int64) (string, error) {

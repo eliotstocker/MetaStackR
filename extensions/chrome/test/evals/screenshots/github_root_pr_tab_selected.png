@@ -1,0 +1,66 @@
+<!-- Visual PNG Representation of GitHub Root Meta PR with MetaStackr Tab Active -->
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>GitHub Root Meta PR with MetaStackr Tab Active</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0d1117; color: #c9d1d9; }
+    
+  </style>
+</head>
+<body>
+  
+        <div class="gh-header-show" style="padding: 16px; background: #0d1117; border-bottom: 1px solid #30363d; color: #c9d1d9;">
+          <h1 style="font-size: 20px; margin: 0;">Add multi-repo cascade merge support <span style="color: #8b949e;">#10</span></h1>
+        </div>
+        <div class="tabnav-tabs" style="display: flex; gap: 8px; background: #0d1117; padding: 8px 16px; border-bottom: 1px solid #30363d;">
+          <a class="tabnav-tab" style="color: #8b949e; text-decoration: none; padding: 6px 12px;">Conversation</a>
+          <a class="tabnav-tab" style="color: #8b949e; text-decoration: none; padding: 6px 12px;">Commits <span style="background: #21262d; padding: 2px 6px; border-radius: 10px;">3</span></a>
+          <a class="tabnav-tab" style="color: #8b949e; text-decoration: none; padding: 6px 12px;">Files changed <span style="background: #21262d; padding: 2px 6px; border-radius: 10px;">1</span></a>
+          <a id="metastackr-submodules-tab" class="tabnav-tab selected active" style="color: #58a6ff; font-weight: 600; text-decoration: none; padding: 6px 12px; border-bottom: 2px solid #f78166;">
+            MetaStackr <span class="Counter" style="background: #1f6feb; color: #fff; padding: 2px 6px; border-radius: 10px; font-size: 12px;">2</span>
+          </a>
+        </div>
+        <div class="PageLayoutContent discussion_bucket" style="padding: 20px; max-width: 1200px; margin: 0 auto;">
+          <div id="metastackr-submodules-panel" class="metastackr-panel" style="display: block;">
+            <div class="metastackr-box" style="background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 16px; color: #c9d1d9;">
+              <div class="metastackr-box-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 class="metastackr-box-title" style="margin: 0; font-size: 16px; color: #58a6ff;">⚡ Submodule Merge Matrix</h3>
+                <span class="status-badge state-open" style="background: #238636; color: #fff; padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600;">OPEN</span>
+              </div>
+              <div class="metastackr-grid">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid #30363d; color: #8b949e;">
+                      <th style="padding: 8px;">Submodule Path</th>
+                      <th style="padding: 8px;">Repo</th>
+                      <th style="padding: 8px;">PR #</th>
+                      <th style="padding: 8px;">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid #21262d;">
+                      <td style="padding: 10px;"><code>extensions/vscode</code></td>
+                      <td style="padding: 10px;">owner/metastackr-vscode</td>
+                      <td style="padding: 10px;"><a href="#" style="color: #58a6ff;">#101</a></td>
+                      <td style="padding: 10px;"><span style="color: #3fb950; font-weight: 600;">✓ MERGED</span></td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #21262d;">
+                      <td style="padding: 10px;"><code>extensions/chrome</code></td>
+                      <td style="padding: 10px;">owner/metastackr-chrome</td>
+                      <td style="padding: 10px;"><a href="#" style="color: #58a6ff;">#102</a></td>
+                      <td style="padding: 10px;"><span style="color: #d29922; font-weight: 600;">⏳ SYNCING</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="discussion-timeline" style="display: none;">
+            <p>Discussion timeline content (hidden when MetaStackr tab active)</p>
+          </div>
+        </div>
+      
+</body>
+</html>

@@ -567,8 +567,8 @@ body.gl-dark .metastackr-gitlab,
   height: 20px !important;
   padding: 0 6px !important;
   border-radius: 9999px !important;
-  background-color: var(--gl-badge-neutral-background-color-default) !important;
-  color: var(--gl-badge-neutral-text-color-default) !important;
+  background-color: var(--gl-badge-neutral-background-color-default, var(--ms-neutral-muted)) !important;
+  color: var(--gl-badge-neutral-text-color-default, var(--ms-fg-default)) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   line-height: 1 !important;
@@ -606,6 +606,10 @@ body.gl-dark .metastackr-gitlab,
 .metastackr-active aside.right-sidebar,
 .metastackr-active .issuable-sidebar,
 .metastackr-active #discussion_bucket,
-.metastackr-active .js-pull-discussion-timeline {
+.metastackr-active .js-pull-discussion-timeline,
+.metastackr-active [data-component="SplitPageLayout.Content"],
+.metastackr-active [class*="PageLayout-PaneWrapper"],
+.metastackr-active #pr-conversation-sidebar,
+.metastackr-active [data-component="SplitPageLayout.Pane"] {
   display: none !important;
 }

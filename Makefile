@@ -1,4 +1,4 @@
-.PHONY: all build test install clean build-extensions build-chrome build-vscode build-jetbrains
+.PHONY: all build test test-coverage test-unit install clean build-extensions build-chrome build-vscode build-jetbrains
 
 PREFIX ?= /usr/local/bin
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "v1.0.0")
@@ -35,7 +35,15 @@ build-jetbrains:
 	cd extensions/jetbrains && (./gradlew buildPlugin 2>/dev/null || gradle buildPlugin 2>/dev/null || echo "⚠️ Gradle not installed; skipping JetBrains plugin build")
 
 test:
-	go test -v ./...
+	./scripts/test_runner.sh
+
+test-coverage:
+	./scripts/test_runner.sh
+	@echo "Opening coverage report..."
+	@open coverage.html 2>/dev/null || xdg-open coverage.html 2>/dev/null || echo "Coverage HTML saved to coverage.html"
+
+test-unit:
+	go test -v ./cmd/... ./internal/...
 
 install: build
 	mkdir -p $(PREFIX)

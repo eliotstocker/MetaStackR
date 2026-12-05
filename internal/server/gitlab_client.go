@@ -447,6 +447,45 @@ func (c *GitLabClient) EnsureChildPRComment(ctx context.Context, childRepo strin
 	return nil
 }
 
+func (c *GitLabClient) GetGitmodulesEntries(ctx context.Context, repoFullName string, branchName string, installationID int64) ([]GitmoduleEntry, error) {
+	var refsToTry []string
+	if branchName != "" {
+		refsToTry = append(refsToTry, branchName)
+	}
+	if branchName != "main" {
+		refsToTry = append(refsToTry, "main")
+	}
+
+	var lastErr error
+	for _, ref := range refsToTry {
+		gitmodulesURL := fmt.Sprintf("%s/api/v4/projects/%s/repository/files/.gitmodules/raw?ref=%s", c.baseURL, c.projectIDOrPath(repoFullName), url.QueryEscape(ref))
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, gitmodulesURL, nil)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		c.setAuthHeader(req)
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		bodyBytes, readErr := io.ReadAll(resp.Body)
+		statusCode := resp.StatusCode
+		resp.Body.Close()
+
+		if statusCode == http.StatusOK && readErr == nil {
+			return ParseGitmodulesEntries(string(bodyBytes)), nil
+		}
+		if statusCode == http.StatusNotFound {
+			lastErr = nil
+			continue
+		}
+		lastErr = fmt.Errorf("HTTP %d fetching .gitmodules for %s@%s", statusCode, repoFullName, ref)
+	}
+	return nil, lastErr
+}
+
 func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repoFullName string, branchName string, updates []vcs.SubmodulePointerUpdate, installationID int64) error {
 	if len(updates) == 0 {
 		return nil
@@ -469,6 +508,18 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 	}
 
 	for _, up := range updates {
+		filePath := ""
+		if realPath, ok := pathMap[strings.ToLower(up.SubmoduleRepo)]; ok && realPath != "" {
+			filePath = realPath
+		} else if realPath, ok := pathMap[strings.ToLower(up.SubmodulePath)]; ok && realPath != "" {
+			filePath = realPath
+		} else if len(pathMap) == 0 {
+			filePath = up.SubmodulePath
+		}
+		if filePath == "" {
+			continue
+		}
+
 		shaToUse := up.NewCommitSHA
 		subRepoName := up.SubmoduleRepo
 		if subRepoName == "" {
@@ -478,14 +529,7 @@ func (c *GitLabClient) UpdateSubmodulePointersOnBranch(ctx context.Context, repo
 			shaToUse = mainSHA
 		}
 
-		filePath := up.SubmodulePath
-		if realPath, ok := pathMap[strings.ToLower(up.SubmoduleRepo)]; ok && realPath != "" {
-			filePath = realPath
-		} else if realPath, ok := pathMap[strings.ToLower(up.SubmodulePath)]; ok && realPath != "" {
-			filePath = realPath
-		}
-
-		if shaToUse == "" || filePath == "" {
+		if shaToUse == "" {
 			continue
 		}
 

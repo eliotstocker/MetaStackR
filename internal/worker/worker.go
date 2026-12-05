@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
@@ -110,6 +111,9 @@ func (e *Engine) ReconcileAllPending(ctx context.Context) error {
 }
 
 func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) error {
+	if e == nil || e.repo == nil {
+		return fmt.Errorf("repository is nil")
+	}
 	metaPR, err := e.repo.GetMetaPRByID(ctx, metaPRID)
 	if err != nil {
 		return fmt.Errorf("failed to fetch meta PR: %w", err)
@@ -240,6 +244,15 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 
 	// Server-side Submodule Pointer Alignment on parent meta-repo branch
 	vcsClient := e.VCSForRepo(ctx, metaRepoName)
+	var instID int64
+	var instIDStr string
+	_ = e.repo.DB().QueryRowContext(ctx, "SELECT COALESCE(installation_id, '') FROM tracked_meta_repos WHERE id = $1", metaPR.MetaRepoID).Scan(&instIDStr)
+	if instIDStr != "" {
+		if parsed, parseErr := strconv.ParseInt(instIDStr, 10, 64); parseErr == nil {
+			instID = parsed
+		}
+	}
+
 	if vcsClient != nil && metaPR.BranchName != "" {
 		var pointerUpdates []vcs.SubmodulePointerUpdate
 		for _, child := range metaPR.ChildPRs {
@@ -252,8 +265,6 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 			}
 		}
 		if len(pointerUpdates) > 0 {
-			var instID int64
-			_ = e.repo.DB().QueryRowContext(ctx, "SELECT installation_id FROM tracked_meta_repos WHERE id = $1", metaPR.MetaRepoID).Scan(&instID)
 			err := vcsClient.UpdateSubmodulePointersOnBranch(ctx, metaRepoName, metaPR.BranchName, pointerUpdates, instID)
 			if err != nil {
 				log.Printf("[worker] Error: Failed to update submodule pointers on branch %s for %s: %v", metaPR.BranchName, metaRepoName, err)
@@ -268,7 +279,7 @@ func (e *Engine) ExecuteCascadeMerge(ctx context.Context, metaPRID uuid.UUID) er
 
 	var rootSHA string
 	if vcsClient != nil {
-		rootSHA, err = vcsClient.MergePullRequest(ctx, metaRepoName, metaPR.PRNumber, effectiveMergeMethod, 0)
+		rootSHA, err = vcsClient.MergePullRequest(ctx, metaRepoName, metaPR.PRNumber, effectiveMergeMethod, instID)
 	} else {
 		rootSHA, err = e.merger.MergePR(ctx, metaRepoName, metaPR.PRNumber, effectiveMergeMethod)
 	}

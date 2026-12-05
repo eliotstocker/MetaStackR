@@ -18,6 +18,10 @@
     "onStartupFinished"
   ],
   "main": "./extension.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage test/*.test.js"
+  },
   "contributes": {
     "configuration": {
       "title": "MetaStackr",

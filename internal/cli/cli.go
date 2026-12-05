@@ -284,7 +284,7 @@ func fetchRemotePRStatus(serverURL, repo, branch string) *RemotePRInfo {
 	}
 	urls = append(urls, "https://api.metastac.kr", "http://localhost:8080")
 
-	client := &http.Client{Timeout: 2 * time.Second}
+	client := &http.Client{Timeout: 8 * time.Second}
 	for _, target := range urls {
 		target = strings.TrimSuffix(target, "/")
 		url := fmt.Sprintf("%s/api/v1/prs/status?repo=%s&branch=%s", target, repo, branch)

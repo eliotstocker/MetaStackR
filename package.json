@@ -5,6 +5,8 @@
   "description": "MetaStackr multi-repo orchestration system and extensions",
   "scripts": {
     "build:site": "node web/build.js",
+    "test:e2e:github": "node scripts/e2e/run.js --provider github",
+    "test:e2e:gitlab": "node scripts/e2e/run.js --provider gitlab",
     "release": "semantic-release",
     "release:cli": "semantic-release --config .releaserc.json",
     "release:vscode": "semantic-release --config extensions/vscode/.releaserc.json",

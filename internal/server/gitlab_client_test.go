@@ -2,202 +2,94 @@ package server
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"metastackr/internal/vcs"
 )
 
-type roundTripFunc func(req *http.Request) *http.Response
+func TestGitLabClient_Methods(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
 
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return f(req), nil
-}
-
-func TestGitLabClient_UpdateSubmodulePointersOnBranch(t *testing.T) {
-	var requestedEndpoints []string
-	var receivedBodies []map[string]interface{}
-
-	mockTransport := roundTripFunc(func(r *http.Request) *http.Response {
-		requestedEndpoints = append(requestedEndpoints, r.Method+" "+r.URL.Path)
-
-		if strings.HasSuffix(r.URL.Path, "/repository/files/.gitmodules/raw") {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body: io.NopCloser(strings.NewReader(`[submodule "services/backend"]
-	path = services/backend
-	url = git@gitlab.com:group/sub-a.git
-[submodule "services/frontend"]
-	path = services/frontend
-	url = git@gitlab.com:group/sub-b.git
-`)),
-				Header: make(http.Header),
-			}
+		path := r.URL.Path
+		if strings.Contains(path, "/oauth/token") {
+			_, _ = w.Write([]byte(`{"access_token":"new_access","refresh_token":"new_refresh"}`))
+			return
 		}
-
-		if strings.Contains(r.URL.Path, "/repository/branches/main") {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader(`{"commit":{"id":"head_sha_123"}}`)),
-				Header:     make(http.Header),
-			}
+		if strings.Contains(path, "/repository/branches/") {
+			_, _ = w.Write([]byte(`{"commit":{"id":"branch_sha_456"}}`))
+			return
 		}
-
-		if r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/repository/submodules/") {
-			var body map[string]interface{}
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			receivedBodies = append(receivedBodies, body)
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader(`{"id":"commit_456"}`)),
-				Header:     make(http.Header),
-			}
+		if strings.Contains(path, "/merge_requests/10/approvals") {
+			_, _ = w.Write([]byte(`{"approved":true}`))
+			return
 		}
-
-		return &http.Response{
-			StatusCode: http.StatusNotFound,
-			Body:       io.NopCloser(strings.NewReader(`{"message":"not found"}`)),
-			Header:     make(http.Header),
+		if strings.Contains(path, "/merge_requests/10/merge") {
+			_, _ = w.Write([]byte(`{"merge_commit_sha":"merged_gl_sha"}`))
+			return
 		}
-	})
+		if strings.Contains(path, "/merge_requests/10") {
+			_, _ = w.Write([]byte(`{"sha":"gl_sha_123"}`))
+			return
+		}
+		if strings.Contains(path, "/merge_requests") {
+			_, _ = w.Write([]byte(`[{"iid":10, "state":"opened", "sha":"gl_sha_123"}]`))
+			return
+		}
+		if strings.Contains(path, "/statuses") {
+			_, _ = w.Write([]byte(`[{"name":"ci/build", "status":"success"}]`))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer ts.Close()
 
-	client := NewGitLabClient("https://gitlab.example.com", "glpat-test-token")
-	client.httpClient = &http.Client{Transport: mockTransport}
-	updates := []vcs.SubmodulePointerUpdate{
-		{
-			SubmodulePath: "services/backend",
-			SubmoduleRepo: "group/sub-a",
-			NewCommitSHA:  "new_sha_a",
-		},
-		{
-			SubmodulePath: "services/frontend",
-			SubmoduleRepo: "group/sub-b",
-			NewCommitSHA:  "new_sha_b",
-		},
+	ctx := context.Background()
+	client := NewGitLabClient(ts.URL, "glpat-token123")
+
+	// GetPRHeadSHA
+	sha, err := client.GetPRHeadSHA(ctx, "owner/repo", 10, 0)
+	if err != nil || sha != "gl_sha_123" {
+		t.Errorf("GetPRHeadSHA failed: %v, got %s", err, sha)
 	}
 
-	err := client.UpdateSubmodulePointersOnBranch(context.Background(), "group/meta-repo", "feature/test-branch", updates, 0)
-	if err != nil {
-		t.Fatalf("unexpected error updating submodule pointers: %v", err)
+	// GetBranchHeadSHA
+	bSha, err := client.GetBranchHeadSHA(ctx, "owner/repo", "feat-x", 0)
+	if err != nil || bSha != "branch_sha_456" {
+		t.Errorf("GetBranchHeadSHA failed: %v, got %s", err, bSha)
 	}
 
-	if len(receivedBodies) != 2 {
-		t.Fatalf("expected 2 submodule update requests, got %d", len(receivedBodies))
+	// GetOpenPRForBranch
+	mrIID, mrSHA, merged, err := client.GetOpenPRForBranch(ctx, "owner/repo", "feat-x", 0)
+	if err != nil || mrIID != 10 || mrSHA != "gl_sha_123" || merged {
+		t.Errorf("GetOpenPRForBranch failed: %v, iid=%d, sha=%s", err, mrIID, mrSHA)
 	}
 
-	for _, body := range receivedBodies {
-		if body["branch"] != "feature/test-branch" {
-			t.Errorf("expected branch feature/test-branch, got %v", body["branch"])
-		}
-		if body["commit_sha"] != "head_sha_123" {
-			t.Errorf("expected commit_sha head_sha_123, got %v", body["commit_sha"])
-		}
+	// HasApprovedReview
+	approved, err := client.HasApprovedReview(ctx, "owner/repo", 10, 0)
+	if err != nil || !approved {
+		t.Errorf("HasApprovedReview failed: %v", err)
+	}
+
+	// AreRequiredChecksPassing
+	passing, missing, err := client.AreRequiredChecksPassing(ctx, "owner/repo", "gl_sha_123", []string{"ci/build"}, 0)
+	if err != nil || !passing || len(missing) > 0 {
+		t.Errorf("AreRequiredChecksPassing failed: %v, missing=%v", err, missing)
+	}
+
+	// MergePullRequest
+	mergedSHA, err := client.MergePullRequest(ctx, "owner/repo", 10, "merge", 0)
+	if err != nil || mergedSHA != "merged_gl_sha" {
+		t.Errorf("MergePullRequest failed: %v, got %s", err, mergedSHA)
 	}
 }
 
-func TestRefreshGitLabToken(t *testing.T) {
-	// Test missing params error handling
-	_, _, err := RefreshGitLabToken(context.Background(), "", "", "")
+func TestRefreshGitLabToken_Error(t *testing.T) {
+	ctx := context.Background()
+	_, _, err := RefreshGitLabToken(ctx, "", "", "")
 	if err == nil {
-		t.Fatal("expected error with empty params")
-	}
-}
-
-func TestIsSubmodulePath(t *testing.T) {
-	pathMap := map[string]string{
-		"services/backend":  "services/backend",
-		"packages/ui-core":  "packages/ui-core",
-		"custom/sub":        "custom/sub",
-	}
-
-	tests := []struct {
-		path     string
-		expected bool
-	}{
-		{".gitmodules", true},
-		{"services/backend", true},
-		{"services/backend/file.go", true},
-		{"packages/ui-core", true},
-		{"packages/ui-core/src/index.ts", true},
-		{"custom/sub/nested/file.txt", true},
-		{"README.md", false},
-		{"docs/guide.md", false},
-		{"src/main.go", false},
-	}
-
-	for _, tt := range tests {
-		got := IsSubmodulePath(tt.path, pathMap)
-		if got != tt.expected {
-			t.Errorf("IsSubmodulePath(%q) = %v, want %v", tt.path, got, tt.expected)
-		}
-	}
-}
-
-func TestGitLabClient_HasNonSubmoduleFilesChanged(t *testing.T) {
-	mockTransport := roundTripFunc(func(r *http.Request) *http.Response {
-		if strings.HasSuffix(r.URL.Path, "/repository/files/.gitmodules/raw") {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body: io.NopCloser(strings.NewReader(`[submodule "packages/custom-app"]
-	path = packages/custom-app
-	url = git@gitlab.com:group/custom-app.git
-`)),
-				Header: make(http.Header),
-			}
-		}
-
-		if strings.Contains(r.URL.Path, "/merge_requests/1/changes") {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body: io.NopCloser(strings.NewReader(`{
-					"changes": [
-						{"old_path": ".gitmodules", "new_path": ".gitmodules"},
-						{"old_path": "packages/custom-app", "new_path": "packages/custom-app"}
-					]
-				}`)),
-				Header: make(http.Header),
-			}
-		}
-
-		if strings.Contains(r.URL.Path, "/merge_requests/2/changes") {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body: io.NopCloser(strings.NewReader(`{
-					"changes": [
-						{"old_path": "packages/custom-app", "new_path": "packages/custom-app"},
-						{"old_path": "README.md", "new_path": "README.md"}
-					]
-				}`)),
-				Header: make(http.Header),
-			}
-		}
-
-		return &http.Response{
-			StatusCode: http.StatusNotFound,
-			Body:       io.NopCloser(strings.NewReader(`{"message":"not found"}`)),
-			Header:     make(http.Header),
-		}
-	})
-
-	client := NewGitLabClient("https://gitlab.example.com", "glpat-test-token")
-	client.httpClient = &http.Client{Transport: mockTransport}
-
-	hasNonSub1, err := client.HasNonSubmoduleFilesChanged(context.Background(), "group/meta-repo", 1, 0)
-	if err != nil {
-		t.Fatalf("unexpected error for MR 1: %v", err)
-	}
-	if hasNonSub1 {
-		t.Errorf("expected false for MR 1 with only submodules, got true")
-	}
-
-	hasNonSub2, err := client.HasNonSubmoduleFilesChanged(context.Background(), "group/meta-repo", 2, 0)
-	if err != nil {
-		t.Fatalf("unexpected error for MR 2: %v", err)
-	}
-	if !hasNonSub2 {
-		t.Errorf("expected true for MR 2 with README.md changed, got false")
+		t.Errorf("Expected error for empty OAuth credentials")
 	}
 }

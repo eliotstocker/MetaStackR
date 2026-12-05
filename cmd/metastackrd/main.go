@@ -16,7 +16,7 @@ import (
 	"metastackr/internal/worker"
 )
 
-func main() {
+func setupDaemon(ctx context.Context) (*http.Server, *server.Server, *worker.Engine) {
 	log.Println("Starting metastackrd orchestration daemon...")
 
 	port := os.Getenv("PORT")
@@ -41,15 +41,15 @@ func main() {
 	}
 	sqsQueueURL := os.Getenv("SQS_QUEUE_URL")
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	database, err := db.Connect(ctx, connStr)
 	var repo *db.Repository
 	if err != nil {
 		log.Printf("[warning] Database connection failed: %v. Running in standalone mode.", err)
 	} else {
-		defer database.Close()
+		go func() {
+			<-ctx.Done()
+			database.Close()
+		}()
 		log.Println("Running embedded database migrations...")
 		if err := database.RunMigrations(ctx); err != nil {
 			log.Printf("[warning] Migration execution note: %v", err)
@@ -67,7 +67,6 @@ func main() {
 	}
 	engine := worker.NewEngine(repo, ghClient, nil)
 
-	// If SQS is configured, start the SQS consumer loop
 	if sqsQueueURL != "" && engine != nil {
 		sqsWorker, err := worker.NewSQSWorker(engine, sqsQueueURL)
 		if err == nil {
@@ -76,7 +75,6 @@ func main() {
 			log.Printf("[warning] Failed to initialize SQS worker: %v", err)
 		}
 	} else if repo != nil {
-		// Fallback to local ticker loop
 		go engine.StartReconciliationLoop(ctx, 10*time.Second)
 	}
 
@@ -90,32 +88,50 @@ func main() {
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
 
-	// AWS Lambda Execution vs Standalone HTTP Daemon
-	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+	httpServer := &http.Server{
+		Addr:    ":" + port,
+		Handler: mux,
+	}
+
+	return httpServer, srv, engine
+}
+
+func runDaemon(ctx context.Context) error {
+	httpServer, _, _ := setupDaemon(ctx)
+
+	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" && (os.Getenv("_LAMBDA_SERVER_PORT") != "" || os.Getenv("AWS_LAMBDA_RUNTIME_API") != "") {
 		log.Println("Executing in AWS Lambda mode")
-		server.StartLambda(mux)
-	} else {
-		httpServer := &http.Server{
-			Addr:    ":" + port,
-			Handler: mux,
+		if mux, ok := httpServer.Handler.(*http.ServeMux); ok {
+			server.StartLambda(mux)
 		}
+		return nil
+	}
 
-		go func() {
-			log.Printf("metastackrd HTTP server listening on port %s", port)
-			if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-				log.Fatalf("HTTP server error: %v", err)
-			}
-		}()
-
-		<-ctx.Done()
-		log.Println("Shutting down metastackrd daemon gracefully...")
-
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			log.Fatalf("Server forced to shutdown: %v", err)
+	go func() {
+		log.Printf("metastackrd HTTP server listening on %s", httpServer.Addr)
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Printf("HTTP server error: %v", err)
 		}
-		log.Println("Daemon exited cleanly.")
+	}()
+
+	<-ctx.Done()
+	log.Println("Shutting down metastackrd daemon gracefully...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		return err
+	}
+	log.Println("Daemon exited cleanly.")
+	return nil
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := runDaemon(ctx); err != nil {
+		log.Fatalf("Daemon error: %v", err)
 	}
 }

@@ -7,9 +7,13 @@ import (
 	"metastackr/internal/cli"
 )
 
-func main() {
+func runMain() error {
 	rootCmd := cli.NewRootCmd()
-	if err := rootCmd.Execute(); err != nil {
+	return rootCmd.Execute()
+}
+
+func main() {
+	if err := runMain(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}

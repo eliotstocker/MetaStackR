@@ -314,7 +314,19 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 			metaPR, _ = s.repo.GetMetaPRByHeadSHA(ctx, evt.MergedSHA)
 		}
 		if (err != nil || metaPR == nil) && evt.PRNumber > 0 {
-			if !strings.Contains(strings.ToLower(evt.Repo), "sub-") && !strings.Contains(strings.ToLower(evt.Repo), "submodule") {
+			instID := resolveInstallationID(evt.InstallationID, tracked.InstallationID)
+			vcsClient := s.VCSForRepo(ctx, evt.Repo)
+			shouldCreateMetaPR := false
+			if gmFetcher, ok := vcsClient.(gitmodulesFetcher); ok {
+				if entries, gmErr := gmFetcher.GetGitmodulesEntries(ctx, evt.Repo, evt.BranchName, instID); gmErr == nil {
+					shouldCreateMetaPR = len(entries) > 0
+				} else {
+					shouldCreateMetaPR = !strings.Contains(strings.ToLower(evt.Repo), "sub-") && !strings.Contains(strings.ToLower(evt.Repo), "submodule")
+				}
+			} else {
+				shouldCreateMetaPR = !strings.Contains(strings.ToLower(evt.Repo), "sub-") && !strings.Contains(strings.ToLower(evt.Repo), "submodule")
+			}
+			if shouldCreateMetaPR {
 				metaPR = &db.MetaPR{
 					ID:          uuid.New(),
 					MetaRepoID:  tracked.ID,
@@ -373,34 +385,88 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 					_ = parentVCS.EnsureRootPRComment(ctx, parentMetaRepoName, metaPR.PRNumber, metaPR, instID)
 				}
 			}
-			return nil
 		}
 	}
 
-	// 2. Otherwise check if it is a child PR
-	child, err := s.repo.GetChildPRByRepoAndNumber(ctx, evt.Repo, evt.PRNumber)
-	if (err != nil || child == nil) && evt.BranchName != "" {
-		// Attempt fallback by matching branch name across tracked Meta PRs
-		metaPR, _ := s.repo.GetMetaPRByAnyBranch(ctx, evt.BranchName)
-		if metaPR != nil {
-			initStatus := "OPEN"
-			if evt.Merged || evt.EventType == EventTypePRMerged {
-				initStatus = "MERGED"
+	// 2. Also check if this repo is a child PR (supports direct and multi-level ancestor Meta PRs)
+	children, _ := s.repo.GetChildPRsByRepoAndNumber(ctx, evt.Repo, evt.PRNumber)
+	seenMetaPRIDs := make(map[uuid.UUID]bool)
+	for _, ch := range children {
+		seenMetaPRIDs[ch.MetaPRID] = true
+	}
+
+	if evt.BranchName != "" {
+		if candidateMetaPRs, mErr := s.repo.GetMetaPRsByBranch(ctx, evt.BranchName); mErr == nil {
+			for i := range candidateMetaPRs {
+				mPR := candidateMetaPRs[i]
+				if seenMetaPRIDs[mPR.ID] {
+					continue
+				}
+				trackedParent, tErr := s.repo.GetTrackedRepoByID(ctx, mPR.MetaRepoID)
+				if tErr != nil || trackedParent == nil || strings.EqualFold(trackedParent.RepoFullName, evt.Repo) {
+					continue
+				}
+				instID := resolveInstallationID(evt.InstallationID, trackedParent.InstallationID)
+				descendants, usedGM := s.discoverSubmoduleTree(ctx, trackedParent.RepoFullName, mPR.BranchName, instID)
+				if !usedGM {
+					continue
+				}
+				for _, desc := range descendants {
+					if strings.EqualFold(desc.RepoFullName, evt.Repo) {
+						initStatus := "OPEN"
+						if evt.Merged || evt.EventType == EventTypePRMerged {
+							initStatus = "MERGED"
+						}
+						child := db.ChildPR{
+							ID:            uuid.New(),
+							MetaPRID:      mPR.ID,
+							SubmodulePath: desc.Path,
+							RepoFullName:  evt.Repo,
+							PRNumber:      evt.PRNumber,
+							HeadSHA:       evt.MergedSHA,
+							Status:        initStatus,
+							DepthLevel:    desc.Depth,
+						}
+						_ = s.repo.UpsertChildPR(ctx, &child)
+						children = append(children, child)
+						seenMetaPRIDs[mPR.ID] = true
+						break
+					}
+				}
 			}
-			child = &db.ChildPR{
-				ID:            uuid.New(),
-				MetaPRID:      metaPR.ID,
-				SubmodulePath: evt.Repo,
-				RepoFullName:  evt.Repo,
-				PRNumber:      evt.PRNumber,
-				HeadSHA:       evt.MergedSHA,
-				Status:        initStatus,
+		}
+
+		// Legacy fallback when VCS client does not expose .gitmodules
+		if len(children) == 0 && evt.PRNumber > 0 {
+			if mPR, _ := s.repo.GetMetaPRByAnyBranch(ctx, evt.BranchName); mPR != nil {
+				trackedParent, tErr := s.repo.GetTrackedRepoByID(ctx, mPR.MetaRepoID)
+				if tErr == nil && trackedParent != nil && !strings.EqualFold(trackedParent.RepoFullName, evt.Repo) {
+					instID := resolveInstallationID(evt.InstallationID, trackedParent.InstallationID)
+					_, usedGM := s.discoverSubmoduleTree(ctx, trackedParent.RepoFullName, mPR.BranchName, instID)
+					if !usedGM {
+						initStatus := "OPEN"
+						if evt.Merged || evt.EventType == EventTypePRMerged {
+							initStatus = "MERGED"
+						}
+						child := db.ChildPR{
+							ID:            uuid.New(),
+							MetaPRID:      mPR.ID,
+							SubmodulePath: evt.Repo,
+							RepoFullName:  evt.Repo,
+							PRNumber:      evt.PRNumber,
+							HeadSHA:       evt.MergedSHA,
+							Status:        initStatus,
+						}
+						_ = s.repo.UpsertChildPR(ctx, &child)
+						children = append(children, child)
+					}
+				}
 			}
-			_ = s.repo.UpsertChildPR(ctx, child)
 		}
 	}
-	
-	if child != nil {
+
+	for i := range children {
+		child := &children[i]
 		if evt.Merged || evt.EventType == EventTypePRMerged {
 			child.Status = "MERGED"
 		}
@@ -469,6 +535,101 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 	return nil
 }
 
+type gitmodulesFetcher interface {
+	GetGitmodulesEntries(ctx context.Context, repoFullName string, branchName string, instID int64) ([]GitmoduleEntry, error)
+}
+
+type discoveredSubmodule struct {
+	Path         string
+	RepoFullName string
+	ParentRepo   string
+	Depth        int
+}
+
+func (s *Server) discoverSubmoduleTree(ctx context.Context, rootRepo string, branchName string, instID int64) ([]discoveredSubmodule, bool) {
+	if rootRepo == "" {
+		return nil, false
+	}
+	rootVCS := s.VCSForRepo(ctx, rootRepo)
+	fetcher, ok := rootVCS.(gitmodulesFetcher)
+	if !ok {
+		return nil, false
+	}
+
+	rootEntries, err := fetcher.GetGitmodulesEntries(ctx, rootRepo, branchName, instID)
+	if err != nil {
+		return nil, false
+	}
+
+	var result []discoveredSubmodule
+	visitedRepos := map[string]bool{
+		strings.ToLower(rootRepo): true,
+	}
+
+	type queueItem struct {
+		repoFullName string
+		prefixPath   string
+		depth        int
+		entries      []GitmoduleEntry
+		hasEntries   bool
+	}
+	queue := []queueItem{{
+		repoFullName: rootRepo,
+		prefixPath:   "",
+		depth:        0,
+		entries:      rootEntries,
+		hasEntries:   true,
+	}}
+
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+
+		entries := cur.entries
+		if !cur.hasEntries {
+			curVCS := s.VCSForRepo(ctx, cur.repoFullName)
+			curFetcher, ok := curVCS.(gitmodulesFetcher)
+			if !ok {
+				continue
+			}
+			var fetchErr error
+			entries, fetchErr = curFetcher.GetGitmodulesEntries(ctx, cur.repoFullName, branchName, instID)
+			if fetchErr != nil || len(entries) == 0 {
+				continue
+			}
+		}
+
+		for _, entry := range entries {
+			subRepo := strings.TrimSpace(entry.Repo)
+			subPath := strings.TrimSpace(entry.Path)
+			if subRepo == "" || subPath == "" {
+				continue
+			}
+			fullPath := subPath
+			if cur.prefixPath != "" {
+				fullPath = cur.prefixPath + "/" + subPath
+			}
+			result = append(result, discoveredSubmodule{
+				Path:         fullPath,
+				RepoFullName: subRepo,
+				ParentRepo:   cur.repoFullName,
+				Depth:        cur.depth,
+			})
+			key := strings.ToLower(subRepo)
+			if !visitedRepos[key] {
+				visitedRepos[key] = true
+				queue = append(queue, queueItem{
+					repoFullName: subRepo,
+					prefixPath:   fullPath,
+					depth:        cur.depth + 1,
+				})
+			}
+		}
+	}
+
+	return result, true
+}
+
 func (s *Server) autoSynthesizeChildPRs(ctx context.Context, metaPR *db.MetaPR, evt *NormalizedEvent) {
 	log.Printf("[synthesis] Auto-synthesizing child PRs for Meta PR %d", metaPR.PRNumber)
 	tracked, _ := s.repo.GetTrackedRepoByID(ctx, metaPR.MetaRepoID)
@@ -496,10 +657,42 @@ func (s *Server) autoSynthesizeChildPRs(ctx context.Context, metaPR *db.MetaPR, 
 		}
 	}
 
-	// Also discover child PRs across all tracked submodules matching the branch name
+	// Discover child PRs across the repository's .gitmodules tree (supports direct & nested submodules)
 	if metaPR.BranchName != "" {
-		instID := resolveInstallationID(evt.InstallationID, tracked.InstallationID)
-		if allTracked, err := s.repo.ListTrackedRepos(ctx); err == nil {
+		var instID int64
+		if tracked != nil {
+			instID = resolveInstallationID(evt.InstallationID, tracked.InstallationID)
+		} else if evt != nil {
+			instID = evt.InstallationID
+		}
+
+		if descendants, usedGM := s.discoverSubmoduleTree(ctx, parentRepoName, metaPR.BranchName, instID); usedGM {
+			for _, desc := range descendants {
+				trVCS := s.VCSForRepo(ctx, desc.RepoFullName)
+				if trVCS == nil {
+					continue
+				}
+				cPRNum, cHeadSHA, cMerged, err := trVCS.GetOpenPRForBranch(ctx, desc.RepoFullName, metaPR.BranchName, instID)
+				if err == nil && cPRNum > 0 {
+					status := "OPEN"
+					if cMerged {
+						status = "MERGED"
+					}
+					childPR := &db.ChildPR{
+						ID:            uuid.New(),
+						MetaPRID:      metaPR.ID,
+						SubmodulePath: desc.Path,
+						RepoFullName:  desc.RepoFullName,
+						PRNumber:      cPRNum,
+						HeadSHA:       cHeadSHA,
+						Status:        status,
+						DepthLevel:    desc.Depth,
+					}
+					_ = s.repo.UpsertChildPR(ctx, childPR)
+					_ = trVCS.EnsureChildPRComment(ctx, desc.RepoFullName, cPRNum, parentRepoName, metaPR.PRNumber, metaPR.BranchName, instID)
+				}
+			}
+		} else if allTracked, err := s.repo.ListTrackedRepos(ctx); err == nil {
 			for idx, tr := range allTracked {
 				if tr.RepoFullName != parentRepoName {
 					trVCS := s.VCSForRepo(ctx, tr.RepoFullName)
@@ -610,7 +803,8 @@ func (s *Server) evaluateMetaPRReadiness(ctx context.Context, metaPR *db.MetaPR)
 }
 
 type PRStatusResponse struct {
-	MetaPR *db.MetaPR `json:"meta_pr"`
+	MetaPR       *db.MetaPR `json:"meta_pr"`
+	ParentMetaPR *db.MetaPR `json:"parent_meta_pr,omitempty"`
 }
 
 func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
@@ -710,8 +904,28 @@ func (s *Server) handlePRStatusQuery(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var parentMetaPR *db.MetaPR
+	if prStr != "" && metaPR.PRNumber > 0 {
+		if childRows, childErr := s.repo.GetChildPRsByRepoAndNumber(r.Context(), repo, metaPR.PRNumber); childErr == nil {
+			for _, ch := range childRows {
+				if ch.MetaPRID != metaPR.ID {
+					if pMeta, pErr := s.repo.GetMetaPRByID(r.Context(), ch.MetaPRID); pErr == nil && pMeta != nil {
+						if pTracked, ptErr := s.repo.GetTrackedRepoByID(r.Context(), pMeta.MetaRepoID); ptErr == nil && pTracked != nil {
+							pMeta.MetaRepoFullName = pTracked.RepoFullName
+						}
+						parentMetaPR = pMeta
+						break
+					}
+				}
+			}
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(PRStatusResponse{MetaPR: metaPR})
+	_ = json.NewEncoder(w).Encode(PRStatusResponse{
+		MetaPR:       metaPR,
+		ParentMetaPR: parentMetaPR,
+	})
 }
 
 type RetryMergeRequest struct {

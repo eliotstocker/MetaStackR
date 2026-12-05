@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -125,6 +127,100 @@ func hasNoUpstream(dir string) bool {
 	return err != nil
 }
 
+type parsedSubmodule struct {
+	sha  string
+	path string
+}
+
+func parseSubmoduleStatus(subOut string) []parsedSubmodule {
+	trimmed := strings.TrimSpace(subOut)
+	if trimmed == "" {
+		return nil
+	}
+	var subs []parsedSubmodule
+	for _, line := range strings.Split(trimmed, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Fields(line)
+		if len(parts) < 2 {
+			continue
+		}
+		sha := strings.TrimPrefix(parts[0], "-")
+		sha = strings.TrimPrefix(sha, "+")
+		sha = strings.TrimPrefix(sha, "U")
+
+		rest := strings.TrimSpace(line[len(parts[0]):])
+		subPath := rest
+		if idx := strings.LastIndex(rest, " ("); idx != -1 {
+			subPath = rest[:idx]
+		}
+		subs = append(subs, parsedSubmodule{sha: sha, path: subPath})
+	}
+	return subs
+}
+
+func sortSubmodulesByDepthDesc(subs []SubmoduleStatus) []SubmoduleStatus {
+	sorted := make([]SubmoduleStatus, len(subs))
+	copy(sorted, subs)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		ci := strings.Count(sorted[i].Path, "/")
+		cj := strings.Count(sorted[j].Path, "/")
+		if ci != cj {
+			return ci > cj
+		}
+		return len(sorted[i].Path) > len(sorted[j].Path)
+	})
+	return sorted
+}
+
+func sortSubmodulesByDepthAsc(subs []SubmoduleStatus) []SubmoduleStatus {
+	sorted := make([]SubmoduleStatus, len(subs))
+	copy(sorted, subs)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		ci := strings.Count(sorted[i].Path, "/")
+		cj := strings.Count(sorted[j].Path, "/")
+		if ci != cj {
+			return ci < cj
+		}
+		return len(sorted[i].Path) < len(sorted[j].Path)
+	})
+	return sorted
+}
+
+func findImmediateParent(rootDir, subPath string, allPaths []string) (string, string) {
+	longestParent := ""
+	for _, p := range allPaths {
+		if p != subPath && strings.HasPrefix(subPath, p+"/") && len(p) > len(longestParent) {
+			longestParent = p
+		}
+	}
+	if longestParent != "" {
+		return filepath.Join(rootDir, longestParent), strings.TrimPrefix(subPath, longestParent+"/")
+	}
+	return rootDir, subPath
+}
+
+func hasCommitsAheadOfBase(dir, baseBranch string) bool {
+	if baseBranch == "" {
+		baseBranch = "main"
+	}
+	candidates := []string{"origin/" + baseBranch, baseBranch}
+	for _, ref := range candidates {
+		if _, err := ExecGit(dir, "rev-parse", "--verify", ref); err == nil {
+			out, countErr := ExecGit(dir, "rev-list", "--count", ref+"..HEAD")
+			if countErr == nil {
+				n, parseErr := strconv.Atoi(strings.TrimSpace(out))
+				if parseErr == nil {
+					return n > 0
+				}
+			}
+		}
+	}
+	return true
+}
+
 func getUnpushedCommits(dir string) int {
 	out, err := ExecGit(dir, "log", "@{u}..HEAD", "--oneline")
 	if err == nil {
@@ -142,12 +238,15 @@ func getUnpushedCommits(dir string) int {
 
 	_, remoteErr := ExecGit(dir, "rev-parse", "--verify", "origin/"+branch)
 	if remoteErr != nil {
-		allCommits, _ := ExecGit(dir, "log", "origin/main..HEAD", "--oneline")
-		if strings.TrimSpace(allCommits) == "" {
-			allCommits, _ = ExecGit(dir, "log", "origin/master..HEAD", "--oneline")
-		}
-		if strings.TrimSpace(allCommits) != "" {
-			return len(strings.Split(strings.TrimSpace(allCommits), "\n"))
+		for _, baseRef := range []string{"origin/main", "origin/master"} {
+			if _, baseErr := ExecGit(dir, "rev-parse", "--verify", baseRef); baseErr == nil {
+				allCommits, _ := ExecGit(dir, "log", baseRef+"..HEAD", "--oneline")
+				trimmed := strings.TrimSpace(allCommits)
+				if trimmed == "" {
+					return 0
+				}
+				return len(strings.Split(trimmed, "\n"))
+			}
 		}
 		headCount, _ := ExecGit(dir, "rev-list", "--count", "HEAD")
 		if n, _ := strconv.Atoi(strings.TrimSpace(headCount)); n > 0 {
@@ -177,38 +276,20 @@ func GetLocalStatus(rootDir string) (*MetaLocalStatus, error) {
 		Submodules:      []SubmoduleStatus{},
 	}
 
-	subOut, err := ExecGit(rootDir, "submodule", "status")
-	if err == nil && strings.TrimSpace(subOut) != "" {
-		lines := strings.Split(strings.TrimSpace(subOut), "\n")
-		for _, line := range lines {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			parts := strings.Fields(line)
-			if len(parts) < 2 {
-				continue
-			}
-			sha := strings.TrimPrefix(parts[0], "-")
-			sha = strings.TrimPrefix(sha, "+")
-			
-			rest := strings.TrimSpace(line[len(parts[0]):])
-			subPath := rest
-			if idx := strings.LastIndex(rest, " ("); idx != -1 {
-				subPath = rest[:idx]
-			}
-
-			subDir := rootDir + "/" + subPath
+	subOut, err := ExecGit(rootDir, "submodule", "status", "--recursive")
+	if err == nil {
+		for _, parsed := range parseSubmoduleStatus(subOut) {
+			subDir := filepath.Join(rootDir, parsed.path)
 			subBranch, _ := ExecGit(subDir, "rev-parse", "--abbrev-ref", "HEAD")
 			subUncommitted, _ := ExecGit(subDir, "status", "--porcelain")
 			subUnpushedCount := getUnpushedCommits(subDir)
 
 			status.Submodules = append(status.Submodules, SubmoduleStatus{
-				Path:              subPath,
+				Path:              parsed.path,
 				Branch:            subBranch,
 				HasUncommitted:    strings.TrimSpace(subUncommitted) != "",
 				UnpushedCommits:   subUnpushedCount,
-				CurrentHeadCommit: sha,
+				CurrentHeadCommit: parsed.sha,
 			})
 		}
 	}
@@ -227,35 +308,20 @@ func CheckoutBranch(rootDir string, branchName string, create bool) error {
 		return fmt.Errorf("failed root checkout: %w", err)
 	}
 
-	subOut, err := ExecGit(rootDir, "submodule", "status")
+	subOut, err := ExecGit(rootDir, "submodule", "status", "--recursive")
 	if err != nil || strings.TrimSpace(subOut) == "" {
 		return nil
 	}
 
-	lines := strings.Split(strings.TrimSpace(subOut), "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		parts := strings.Fields(line)
-		if len(parts) < 2 {
-			continue
-		}
-		rest := strings.TrimSpace(line[len(parts[0]):])
-		subPath := rest
-		if idx := strings.LastIndex(rest, " ("); idx != -1 {
-			subPath = rest[:idx]
-		}
-		subDir := rootDir + "/" + subPath
-
+	for _, parsed := range parseSubmoduleStatus(subOut) {
+		subDir := filepath.Join(rootDir, parsed.path)
 		if _, err := ExecGit(subDir, args...); err != nil {
 			if create {
 				if _, fallbackErr := ExecGit(subDir, "checkout", branchName); fallbackErr == nil {
 					continue
 				}
 			}
-			return fmt.Errorf("failed checkout in submodule '%s': %w", subPath, err)
+			return fmt.Errorf("failed checkout in submodule '%s': %w", parsed.path, err)
 		}
 	}
 
@@ -268,12 +334,18 @@ func CommitAtomic(rootDir, message string, stagedOnly bool) error {
 		return err
 	}
 
+	allPaths := make([]string, 0, len(status.Submodules))
+	for _, sub := range status.Submodules {
+		allPaths = append(allPaths, sub.Path)
+	}
+	bottomUp := sortSubmodulesByDepthDesc(status.Submodules)
+
 	var modifiedSubmodules []string
 
 	if stagedOnly {
-		// 1. Commit only submodules that have staged changes
-		for _, sub := range status.Submodules {
-			subDir := rootDir + "/" + sub.Path
+		// 1. Commit submodules bottom-up (deepest first) that have staged changes
+		for _, sub := range bottomUp {
+			subDir := filepath.Join(rootDir, sub.Path)
 			out, err := ExecGit(subDir, "diff", "--cached", "--name-only")
 			if err != nil {
 				return fmt.Errorf("failed to check staged status in submodule %s: %w", sub.Path, err)
@@ -282,20 +354,15 @@ func CommitAtomic(rootDir, message string, stagedOnly bool) error {
 				if _, err := ExecGit(subDir, "commit", "-m", message); err != nil {
 					return fmt.Errorf("failed git commit in submodule %s: %w", sub.Path, err)
 				}
+				parentDir, relPath := findImmediateParent(rootDir, sub.Path, allPaths)
+				if _, err := ExecGit(parentDir, "add", relPath); err != nil {
+					return fmt.Errorf("failed to add submodule ref %s to parent: %w", sub.Path, err)
+				}
 				modifiedSubmodules = append(modifiedSubmodules, sub.Path)
 			}
 		}
 
-		// 2. Stage updated submodule references in parent repo
-		if len(modifiedSubmodules) > 0 {
-			for _, path := range modifiedSubmodules {
-				if _, err := ExecGit(rootDir, "add", path); err != nil {
-					return fmt.Errorf("failed to add submodule ref %s to parent: %w", path, err)
-				}
-			}
-		}
-
-		// 3. Commit only staged changes in parent repo (including the submodule references we just staged)
+		// 2. Commit staged changes in root repo (including direct child submodule references)
 		out, err := ExecGit(rootDir, "diff", "--cached", "--name-only")
 		if err != nil {
 			return fmt.Errorf("failed to check staged status in parent: %w", err)
@@ -308,35 +375,34 @@ func CommitAtomic(rootDir, message string, stagedOnly bool) error {
 			return fmt.Errorf("no staged changes found to commit (use git meta commit without --staged to auto-stage all changes)")
 		}
 	} else {
-		// 1. Commit all modified submodules
-		for _, sub := range status.Submodules {
-			subDir := rootDir + "/" + sub.Path
-			if sub.HasUncommitted {
+		// 1. Commit all dirty submodules bottom-up (committing a child makes its parent pointer dirty)
+		for _, sub := range bottomUp {
+			subDir := filepath.Join(rootDir, sub.Path)
+			porcelain, err := ExecGit(subDir, "status", "--porcelain")
+			if err != nil {
+				return fmt.Errorf("failed to inspect status in submodule %s: %w", sub.Path, err)
+			}
+			if strings.TrimSpace(porcelain) != "" {
 				if _, err := ExecGit(subDir, "add", "-A"); err != nil {
 					return fmt.Errorf("failed git add in submodule %s: %w", sub.Path, err)
 				}
 				if _, err := ExecGit(subDir, "commit", "-m", message); err != nil {
 					return fmt.Errorf("failed git commit in submodule %s: %w", sub.Path, err)
 				}
+				parentDir, relPath := findImmediateParent(rootDir, sub.Path, allPaths)
+				if _, err := ExecGit(parentDir, "add", relPath); err != nil {
+					return fmt.Errorf("failed to add submodule ref %s to parent: %w", sub.Path, err)
+				}
 				modifiedSubmodules = append(modifiedSubmodules, sub.Path)
 			}
 		}
 
-		// 2. Stage updated submodule references and commit parent repo
-		if len(modifiedSubmodules) > 0 {
-			for _, path := range modifiedSubmodules {
-				if _, err := ExecGit(rootDir, "add", path); err != nil {
-					return fmt.Errorf("failed to add submodule ref %s to parent: %w", path, err)
-				}
-			}
-		}
-
-		// Also add any other modified files in parent repo
+		// 2. Also add and commit modified files + staged submodule pointers in root repo
 		if _, err := ExecGit(rootDir, "commit", "-am", message); err != nil {
 			if _, errAdd := ExecGit(rootDir, "add", "-A"); errAdd == nil {
 				if _, errRetry := ExecGit(rootDir, "commit", "-m", message); errRetry != nil {
 					if len(modifiedSubmodules) == 0 {
-						return fmt.Errorf("failed parent git commit: %w", err)
+						return fmt.Errorf("failed parent git commit: %w", errRetry)
 					}
 				}
 			} else if len(modifiedSubmodules) == 0 {
@@ -354,10 +420,11 @@ func PushBottomUp(rootDir string) error {
 		return err
 	}
 
-	for _, sub := range status.Submodules {
-		subDir := rootDir + "/" + sub.Path
+	for _, sub := range sortSubmodulesByDepthDesc(status.Submodules) {
+		subDir := filepath.Join(rootDir, sub.Path)
 		if sub.Branch != "" && sub.Branch != "HEAD" {
-			if sub.UnpushedCommits > 0 || sub.HasUncommitted || hasNoUpstream(subDir) {
+			shouldPush := sub.UnpushedCommits > 0 || sub.HasUncommitted || (hasNoUpstream(subDir) && hasCommitsAheadOfBase(subDir, "main"))
+			if shouldPush {
 				if _, err := ExecGit(subDir, "push", "-u", "origin", sub.Branch); err != nil {
 					return fmt.Errorf("ABORTING PUSH: Failed to push submodule '%s': %w", sub.Path, err)
 				}
@@ -390,9 +457,9 @@ func SyncUpstream(rootDir string) error {
 		_, _ = ExecGit(rootDir, "pull", "--rebase", "origin", status.MetaBranch)
 	}
 
-	// 3. Sync submodules with origin
-	for _, sub := range status.Submodules {
-		subDir := rootDir + "/" + sub.Path
+	// 3. Sync submodules top-down with origin
+	for _, sub := range sortSubmodulesByDepthAsc(status.Submodules) {
+		subDir := filepath.Join(rootDir, sub.Path)
 		_, _ = ExecGit(subDir, "fetch", "origin")
 		targetBranch := sub.Branch
 		if targetBranch == "" || targetBranch == "HEAD" {
@@ -401,12 +468,17 @@ func SyncUpstream(rootDir string) error {
 		_, _ = ExecGit(subDir, "pull", "--rebase", "origin", targetBranch)
 	}
 
-	// 4. Align submodule pointers in parent index
+	// 4. Align submodule pointers bottom-up in each immediate parent's index
+	allPaths := make([]string, 0, len(status.Submodules))
 	for _, sub := range status.Submodules {
-		subDir := rootDir + "/" + sub.Path
+		allPaths = append(allPaths, sub.Path)
+	}
+	for _, sub := range sortSubmodulesByDepthDesc(status.Submodules) {
+		subDir := filepath.Join(rootDir, sub.Path)
 		if commit, err := ExecGit(subDir, "rev-parse", "HEAD"); err == nil {
 			commit = strings.TrimSpace(commit)
-			_, _ = ExecGit(rootDir, "update-index", "--cacheinfo", "160000", commit, sub.Path)
+			parentDir, relPath := findImmediateParent(rootDir, sub.Path, allPaths)
+			_, _ = ExecGit(parentDir, "update-index", "--cacheinfo", "160000", commit, relPath)
 		}
 	}
 
@@ -419,9 +491,9 @@ func RebaseUpstream(rootDir, upstream string) error {
 		return err
 	}
 
-	// Rebase submodules
-	for _, sub := range status.Submodules {
-		subDir := rootDir + "/" + sub.Path
+	// Rebase submodules bottom-up
+	for _, sub := range sortSubmodulesByDepthDesc(status.Submodules) {
+		subDir := filepath.Join(rootDir, sub.Path)
 		if _, err := ExecGit(subDir, "rebase", "origin/"+upstream); err != nil {
 			return fmt.Errorf("failed submodule rebase in %s: %w", sub.Path, err)
 		}
@@ -591,6 +663,9 @@ func RegisterGitHubWebhook(rootDir, targetURL, secret, token string) error {
 
 func GetGitLabToken() string {
 	if token := os.Getenv("GITLAB_TOKEN"); token != "" {
+		return token
+	}
+	if token := os.Getenv("GITLAB_PRIVATE_TOKEN"); token != "" {
 		return token
 	}
 
@@ -796,9 +871,10 @@ func CreatePRs(rootDir string, opts CreatePROptions) ([]PRResult, error) {
 
 	var targets []targetRepo
 
-	// Check submodules first
-	for _, sub := range status.Submodules {
-		if sub.Branch != "" && sub.Branch != "HEAD" && sub.Branch != baseBranch {
+	// Check submodules bottom-up (deepest first), only targeting submodules with commits ahead of baseBranch
+	for _, sub := range sortSubmodulesByDepthDesc(status.Submodules) {
+		subDir := filepath.Join(rootDir, sub.Path)
+		if sub.Branch != "" && sub.Branch != "HEAD" && sub.Branch != baseBranch && hasCommitsAheadOfBase(subDir, baseBranch) {
 			targets = append(targets, targetRepo{
 				path:   sub.Path,
 				branch: sub.Branch,

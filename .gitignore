@@ -29,4 +29,10 @@ extensions/jetbrains/.gradle/
 *.log
 scratch/
 demo-output/
+e2e-reports/
 demo-gitlab-meta
+
+# Test coverage
+*_cov.out
+coverage.out
+coverage.html
