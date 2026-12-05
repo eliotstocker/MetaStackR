@@ -99,7 +99,7 @@ func NewRootCmd() *cobra.Command {
 
 	rootCmd.PersistentPreRun = func(cmd *cobra.Command, args []string) {
 		cmdName := cmd.Name()
-		if cmdName == "init" || cmdName == "version" || cmdName == "help" || cmdName == "agents" || cmdName == "completion" || cmdName == "git-meta" {
+		if cmdName == "init" || cmdName == "connect" || cmdName == "version" || cmdName == "help" || cmdName == "agents" || cmdName == "completion" || cmdName == "git-meta" {
 			return
 		}
 
@@ -132,6 +132,7 @@ func NewRootCmd() *cobra.Command {
 	rootCmd.AddCommand(newInstallHooksCmd())
 	rootCmd.AddCommand(newAgentsCmd())
 	rootCmd.AddCommand(newSetupWebhookCmd())
+	rootCmd.AddCommand(newConnectCmd())
 	rootCmd.AddCommand(newInitCmd())
 	rootCmd.AddCommand(newVersionCmd())
 	rootCmd.AddCommand(newCompletionCmd(rootCmd))
@@ -1355,6 +1356,7 @@ func newInitCmd() *cobra.Command {
 			if vcsProvider == "gitlab" {
 				if !jsonOutput {
 					fmt.Println("\n3. GitLab Webhook Setup:")
+					fmt.Println("   👉 Authorize GitLab OAuth (for cascade auto-merge): git meta connect gitlab")
 				}
 				err = gitutils.RegisterGitLabWebhook(cwd, webhookURL, secret, "")
 				if err != nil && !jsonOutput {
@@ -1378,10 +1380,10 @@ func newInitCmd() *cobra.Command {
 					fmt.Println("\n3. GitHub Webhook Setup:")
 					if appInstalledOnAccount {
 						fmt.Printf("   ⚠️ MetaStackr GitHub App is installed on your account, but does NOT have permission for repository '%s'.\n", repoName)
-						fmt.Printf("   👉 Grant permission to this repository: https://github.com/apps/metastackr\n\n")
+						fmt.Printf("   👉 Grant permission to this repository: %s (or run 'git meta connect github')\n\n", githubAppInstallURL)
 					} else {
 						fmt.Println("   ℹ️ MetaStackr GitHub App is not active for this repository.")
-						fmt.Printf("   👉 Install GitHub App (Recommended): https://github.com/apps/metastackr\n\n")
+						fmt.Printf("   👉 Install GitHub App (Recommended): %s (or run 'git meta connect github')\n\n", githubAppInstallURL)
 					}
 
 					setupManual := false
