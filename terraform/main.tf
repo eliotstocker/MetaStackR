@@ -88,8 +88,8 @@ resource "aws_lambda_function" "backend" {
   handler          = "bootstrap"
   runtime          = "provided.al2023"
   architectures    = ["arm64"]
-  memory_size      = 256
-  timeout          = 15
+  memory_size      = 512
+  timeout          = 30
   filename         = "bootstrap.zip"
   source_code_hash = fileexists("bootstrap.zip") ? filebase64sha256("bootstrap.zip") : null
 

@@ -445,14 +445,13 @@ func (s *Server) processNormalizedEvent(ctx context.Context, evt *NormalizedEven
 			}
 		}
 
-		// Legacy fallback when VCS client does not expose .gitmodules
+		// Legacy fallback only when VCS client does not expose .gitmodules
 		if len(children) == 0 && evt.PRNumber > 0 {
 			if mPR, _ := s.repo.GetMetaPRByAnyBranch(ctx, evt.BranchName); mPR != nil {
 				trackedParent, tErr := s.repo.GetTrackedRepoByID(ctx, mPR.MetaRepoID)
 				if tErr == nil && trackedParent != nil && !strings.EqualFold(trackedParent.RepoFullName, evt.Repo) {
-					instID := resolveInstallationID(evt.InstallationID, trackedParent.InstallationID)
-					_, usedGM := s.discoverSubmoduleTree(ctx, trackedParent.RepoFullName, mPR.BranchName, instID)
-					if !usedGM {
+					parentVCS := s.VCSForRepo(ctx, trackedParent.RepoFullName)
+					if _, supportsGM := parentVCS.(gitmodulesFetcher); !supportsGM {
 						initStatus := "OPEN"
 						if evt.Merged || evt.EventType == EventTypePRMerged {
 							initStatus = "MERGED"
