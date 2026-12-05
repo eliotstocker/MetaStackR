@@ -1,3 +1,19 @@
+## [1.9.1](https://github.com/eliotstocker/MetaStackR/compare/core-v1.9.0...core-v1.9.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **server:** skip legacy fallback path for gitmodules clients ([d441156](https://github.com/eliotstocker/MetaStackR/commit/d441156fb0c1185d6c89f8a23c698cc5d5fab946))
+
+
+### Features
+
+* **chrome:** publish Chrome extension zip to GitHub Releases ([3ead44c](https://github.com/eliotstocker/MetaStackR/commit/3ead44c81cb0ff7111df049c6e64948ff8f032aa))
+* **jetbrains:** publish JetBrains plugin to GitHub Releases ([49cdf73](https://github.com/eliotstocker/MetaStackR/commit/49cdf738a95f6b827f7104fc3ecfca4fb45cdc1a))
+* **opencode:** add MetaStackr plugin for OpenCode ([cb1b9ec](https://github.com/eliotstocker/MetaStackR/commit/cb1b9ec159d35ba532894f3b29c472cdc197681e))
+* **vscode:** publish VS Code extension to GitHub Releases ([314fe0f](https://github.com/eliotstocker/MetaStackR/commit/314fe0f2be51196eb411ec1b62516860f2995fcf))
+* **web:** update synced demos, copy, and extension release links ([97d1021](https://github.com/eliotstocker/MetaStackR/commit/97d102109db7ecc97314b5fec8ac762268b7e546))
+
 # [1.9.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.8.1...core-v1.9.0) (2026-12-05)
 
 
