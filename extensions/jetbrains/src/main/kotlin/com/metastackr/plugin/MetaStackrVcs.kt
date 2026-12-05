@@ -20,7 +20,7 @@ class MetaStackrVcs(project: Project) : AbstractVcs(project, NAME) {
     companion object {
         const val NAME = "MetaStackr"
         const val DISPLAY_NAME = "MetaStackr"
-        val KEY = VcsKey(NAME)
+        val KEY: VcsKey = createKey(NAME)
 
         fun getInstance(project: Project): MetaStackrVcs? {
             return ProjectLevelVcsManager.getInstance(project).findVcsByName(NAME) as? MetaStackrVcs
@@ -48,7 +48,6 @@ class MetaStackrVcs(project: Project) : AbstractVcs(project, NAME) {
     private val changeProvider = MetaChangeProvider(project)
     private val checkinEnvironment = MetaCheckinEnvironment(project)
 
-    override fun getName(): String = NAME
     override fun getDisplayName(): String = DISPLAY_NAME
     override fun getChangeProvider(): ChangeProvider = changeProvider
     override fun getCheckinEnvironment(): CheckinEnvironment = checkinEnvironment
@@ -61,6 +60,7 @@ class MetaStackrVcs(project: Project) : AbstractVcs(project, NAME) {
 
 class MetaChangeProvider(private val project: Project) : ChangeProvider {
     override fun getChanges(
+        dirtyScope: VcsDirtyScope,
         holder: ChangelistBuilder,
         progress: ProgressIndicator,
         changesBeforeUpdate: ChangeListManagerGate
@@ -80,16 +80,18 @@ class MetaChangeProvider(private val project: Project) : ChangeProvider {
     }
 
     override fun isModifiedDocumentTrackingRequired(): Boolean = false
-    override fun doCleanup(files: MutableList<VirtualFile>?) {}
+    override fun doCleanup(files: List<VirtualFile>) {}
 }
 
 class MetaCheckinEnvironment(private val project: Project) : CheckinEnvironment {
+    override fun getCheckinOperationName(): String = "Commit"
+
     override fun commit(
-        changes: MutableList<Change>,
+        changes: List<Change>,
         commitMessage: String,
         commitContext: CommitContext,
-        feedback: MutableSet<String>?
-    ): MutableList<VcsException>? {
+        feedback: MutableSet<in String>
+    ): List<VcsException>? {
         val (staged, _) = MetaStackrUtil.getAllWorktreeChanges(project)
         val args = mutableListOf("commit", "-m", commitMessage)
         if (staged.isNotEmpty()) {
@@ -99,15 +101,15 @@ class MetaCheckinEnvironment(private val project: Project) : CheckinEnvironment 
         try {
             MetaStackrUtil.runGitMeta(project, args)
         } catch (e: Exception) {
-            return mutableListOf(VcsException("MetaStackr commit failed: ${e.message}"))
+            return listOf(VcsException("MetaStackr commit failed: ${e.message}"))
         }
 
         return null
     }
 
-    override fun scheduleMissingFileForDeletion(files: MutableList<FilePath>?): MutableList<VcsException>? = null
-    override fun scheduleUnversionedFilesForAddition(files: MutableList<VirtualFile>?): MutableList<VcsException>? = null
-    override fun isCheckinPrepared(changes: MutableList<Change>?): Boolean = true
+    override fun scheduleMissingFileForDeletion(files: List<FilePath>): List<VcsException>? = null
+    override fun scheduleUnversionedFilesForAddition(files: List<VirtualFile>): List<VcsException>? = null
+    override fun isRefreshAfterCommitNeeded(): Boolean = true
     override fun getHelpId(): String? = null
 }
 
