@@ -30,6 +30,7 @@ Welcome to the **MetaStackr User Guide**. This document provides end-to-end inst
    - [Chrome Extension](#chrome-extension)
    - [VS Code Extension](#vs-code-extension)
    - [JetBrains Plugin](#jetbrains-plugin)
+   - [OpenCode Plugin](#opencode-plugin)
 6. [Troubleshooting & Partial Failure Recovery](#troubleshooting--partial-failure-recovery)
 
 ---
@@ -311,7 +312,7 @@ allow_code_pull: false  # Change to true to opt-in to code analysis
 
 ## Extensions & IDE Plugins
 
-MetaStackr includes browser extensions and IDE plugins located in the `extensions/` directory.
+MetaStackr includes browser, IDE, and agent extensions in `extensions/`. See [docs/EXTENSIONS.md](docs/EXTENSIONS.md) for the short overview of what each extension does (and stays out of).
 
 ### Build All Extensions
 
@@ -325,14 +326,11 @@ make build-extensions
 
 ### Chrome Extension
 
-Located in `extensions/chrome/`. It integrates directly into GitHub Pull Request UI pages to show live submodule tree status and trigger cascade merges.
+Located in `extensions/chrome/`. Integrates into GitHub and GitLab PR/MR pages to show the live submodule tree status and cascade merge controls.
 
-**Development / Unpacked Loading:**
-1. Open Chrome and navigate to `chrome://extensions`.
-2. Enable **Developer mode** in the top right toggle.
-3. Click **Load unpacked** and select the `extensions/chrome` directory.
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/metastackr/pnogdmdcnojkbckkioohoalmjmnielkj) or download `metastackr-chrome.zip` from [GitHub Releases](https://github.com/eliotstocker/MetaStackR/releases?q=chrome-v).
 
-**Packaging for Distribution:**
+**Packaging from source:**
 ```bash
 make build-chrome
 # Output: metastackr-chrome.zip
@@ -342,16 +340,11 @@ make build-chrome
 
 ### VS Code Extension
 
-Located in `extensions/vscode/`. It registers a unified Source Control Manager (SCM) provider, status bar item, and commands (`metastackr.commit`, `metastackr.checkout`, `metastackr.sync`).
+Located in `extensions/vscode/`. Active only in MetaStackr-enabled workspaces: flattens root and submodule changes into one SCM list (hiding submodule pointers), routes commit/push/checkout/sync through `git meta`, provides Language Model Tools for AI agents, and includes an optional `MetaStackr Status` view in the Source Control sidebar. See [extensions/vscode/README.md](extensions/vscode/README.md).
 
-**Build & Package (.vsix):**
+**Install:** Download `metastackr-vscode.vsix` from [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases?q=vscode-v) or build from source:
 ```bash
 make build-vscode
-# Output: metastackr-vscode.vsix
-```
-
-**Install in VS Code:**
-```bash
 code --install-extension metastackr-vscode.vsix
 ```
 
@@ -359,12 +352,24 @@ code --install-extension metastackr-vscode.vsix
 
 ### JetBrains Plugin
 
-Located in `extensions/jetbrains/`. Built using Kotlin and Gradle for IntelliJ IDEA, PyCharm, WebStorm, and GoLand.
+Located in `extensions/jetbrains/`. Active only in MetaStackr-enabled projects: flattens changes without raw submodule pointer noise, routes VCS commits/actions through `git meta`, and provides an optional `MetaStackr` status tool window backed by `git meta status --json`. See [extensions/jetbrains/README.md](extensions/jetbrains/README.md).
 
-**Build Plugin Archive:**
+**Install:** Download `jetbrains-*.zip` from [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases?q=jetbrains-v) or build from source:
 ```bash
 make build-jetbrains
 # Output: extensions/jetbrains/build/distributions/
+```
+
+---
+
+### OpenCode Plugin
+
+Located in `extensions/opencode/`. Headless agent plugin that injects `.gitmodules` + MetaStackr rules into the system prompt, blocks mutating `git` commands inside submodules, and exposes `metastackr_*` tools wrapping `git-meta --json`. See [extensions/opencode/README.md](extensions/opencode/README.md).
+
+**Install:** Download `metastackr-opencode.zip` from [GitHub Releases](https://github.com/eliotstocker/MetaStackr/releases?q=opencode-v) or build from source:
+```bash
+make build-opencode
+# Output: metastackr-opencode.zip
 ```
 
 ---
