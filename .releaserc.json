@@ -10,7 +10,7 @@
           { "scope": "vscode", "release": false },
           { "scope": "chrome", "release": false },
           { "scope": "jetbrains", "release": false },
-          { "scope": "opencode", "release": false },
+          { "scope": "openidea", "release": false },
           { "scope": "web", "release": false }
         ]
       }

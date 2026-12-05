@@ -12,8 +12,8 @@
     "release:vscode": "node scripts/release.mjs extensions/vscode/.releaserc.json",
     "release:chrome": "node scripts/release.mjs extensions/chrome/.releaserc.json",
     "release:jetbrains": "node scripts/release.mjs extensions/jetbrains/.releaserc.json",
-    "release:opencode": "node scripts/release.mjs extensions/opencode/.releaserc.json",
-    "release:all": "npm run release:cli && npm run release:vscode && npm run release:chrome && npm run release:jetbrains && npm run release:opencode"
+    "release:openidea": "node scripts/release.mjs extensions/openidea/.releaserc.json",
+    "release:all": "npm run release:cli && npm run release:vscode && npm run release:chrome && npm run release:jetbrains && npm run release:openidea"
   },
   "devDependencies": {
     "@semantic-release/changelog": "^6.0.3",

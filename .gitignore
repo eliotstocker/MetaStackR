@@ -18,10 +18,12 @@ node_modules/
 
 # Built packages & zips
 metastackr-chrome.zip
-metastackr-opencode.zip
+metastackr-openidea.oiplugin
 metastackr-vscode.vsix
 extensions/jetbrains/build/
 extensions/jetbrains/.gradle/
+extensions/openidea/target/
+extensions/openidea/dist/
 
 # IDEs and local files
 .DS_Store
