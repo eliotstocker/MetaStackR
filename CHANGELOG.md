@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.8.1...core-v1.9.0) (2026-12-05)
+
+
+### Features
+
+* **web:** add install dropdown and platform CTA row ([3ab0d66](https://github.com/eliotstocker/MetaStackR/commit/3ab0d66ff386fe028ba6ae2f59e7350c75093972))
+
 ## [1.8.1](https://github.com/eliotstocker/MetaStackR/compare/core-v1.8.0...core-v1.8.1) (2026-12-05)
 
 
