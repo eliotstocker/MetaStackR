@@ -1,3 +1,10 @@
+## [1.8.1](https://github.com/eliotstocker/MetaStackR/compare/core-v1.8.0...core-v1.8.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** match full icon line in build post-processor ([df7373a](https://github.com/eliotstocker/MetaStackR/commit/df7373a07da45cdfc35d6f25886c407911f5066e))
+
 # [1.8.0](https://github.com/eliotstocker/MetaStackR/compare/core-v1.7.0...core-v1.8.0) (2026-12-05)
 
 
