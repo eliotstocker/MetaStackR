@@ -10,7 +10,7 @@
     "url": "https://github.com/eliotstocker/MetaStackr"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.93.0"
   },
   "categories": [
     "SCM Providers"
@@ -46,16 +46,13 @@
         "icon": "$(check)"
       },
       {
-        "command": "metastackr.commitStaged",
-        "title": "MetaStackr: Commit Staged (--staged)"
-      },
-      {
-        "command": "metastackr.commitAll",
-        "title": "MetaStackr: Commit All (Atomic)"
-      },
-      {
         "command": "metastackr.refresh",
         "title": "MetaStackr: Refresh Status",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "metastackr.refreshStatusView",
+        "title": "Refresh MetaStackr Status",
         "icon": "$(refresh)"
       },
       {
@@ -97,7 +94,99 @@
         "title": "Open File"
       }
     ],
+    "views": {
+      "scm": [
+        {
+          "id": "metastackr.statusView",
+          "name": "MetaStackr Status",
+          "when": "metastackr.isInitialized"
+        }
+      ]
+    },
+    "languageModelTools": [
+      {
+        "name": "metastackr_status",
+        "displayName": "MetaStackr Status",
+        "modelDescription": "Inspect unified branch, local drift across root and submodules, and remote PR status in a MetaStackr workspace using git meta status --json.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "metastackr_commit",
+        "displayName": "MetaStackr Commit",
+        "modelDescription": "Create an atomic commit across modified submodules and align parent pointers using git meta commit --json.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string",
+              "description": "Commit message."
+            },
+            "staged": {
+              "type": "boolean",
+              "description": "Commit only staged changes across root and submodules (--staged)."
+            }
+          },
+          "required": [
+            "message"
+          ]
+        }
+      },
+      {
+        "name": "metastackr_push",
+        "displayName": "MetaStackr Push",
+        "modelDescription": "Push submodule commits to remote origins bottom-up before pushing parent meta-repo pointers via git meta push --json.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "metastackr_checkout",
+        "displayName": "MetaStackr Checkout",
+        "modelDescription": "Switch or create a branch across the root meta-repo and all submodules using git meta checkout --json.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "type": "string",
+              "description": "Branch name to switch to or create."
+            },
+            "create": {
+              "type": "boolean",
+              "description": "Pass -b to create a new branch across root and submodules."
+            }
+          },
+          "required": [
+            "branch"
+          ]
+        }
+      },
+      {
+        "name": "metastackr_sync",
+        "displayName": "MetaStackr Sync",
+        "modelDescription": "Fetch upstream, fast-forward submodules, and align parent pointers using git meta sync --json.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
     "menus": {
+      "view/title": [
+        {
+          "command": "metastackr.refreshStatusView",
+          "when": "view == metastackr.statusView",
+          "group": "navigation"
+        }
+      ],
       "scm/title": [
         {
           "command": "metastackr.commit",
@@ -150,14 +239,6 @@
         },
         {
           "command": "metastackr.commit",
-          "when": "metastackr.isInitialized"
-        },
-        {
-          "command": "metastackr.commitStaged",
-          "when": "metastackr.isInitialized"
-        },
-        {
-          "command": "metastackr.commitAll",
           "when": "metastackr.isInitialized"
         },
         {

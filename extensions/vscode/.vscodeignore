@@ -1,0 +1,3 @@
+test/**
+.releaserc.json
+CHANGELOG.md
