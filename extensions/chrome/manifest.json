@@ -1,21 +1,22 @@
 {
   "manifest_version": 3,
-  "name": "MetaStackr GitHub Sync",
-  "version": "1.0.0",
-  "description": "Orchestrates multi-repo submodules and cascades merges directly inside the GitHub Pull Request interface.",
-  "permissions": [
-    "storage"
-  ],
+  "name": "MetaStackr",
+  "version": "1.0.1",
+  "description": "Track nested Git submodules, synchronize pull and merge requests, and manage cascade auto-merge rules on GitHub and GitLab.",
+  "homepage_url": "https://metastac.kr",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "host_permissions": [
-    "https://api.metastac.kr/*",
-    "http://localhost:8080/*",
-    "https://gitlab.com/*"
+    "https://api.metastac.kr/*"
   ],
   "content_scripts": [
     {
       "matches": [
         "https://github.com/*/*/pull/*",
-        "https://gitlab.com/*"
+        "https://gitlab.com/*/-/merge_requests/*"
       ],
       "js": [
         "content.js"
@@ -29,5 +30,12 @@
   "background": {
     "service_worker": "background.js"
   },
-  "action": {}
+  "action": {
+    "default_title": "MetaStackr",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  }
 }

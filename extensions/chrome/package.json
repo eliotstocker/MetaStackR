@@ -7,6 +7,7 @@
     "test": "node --test test/*.test.js",
     "test:live": "node --test test/live_vcs.test.js",
     "test:eval": "node test/evals/runner.js && node test/evals/evaluator.js",
-    "coverage": "node --test --experimental-test-coverage test/*.test.js"
+    "coverage": "node --test --experimental-test-coverage test/*.test.js",
+    "package": "mkdir -p dist && rm -f dist/metastackr-chrome.zip && zip -r dist/metastackr-chrome.zip manifest.json background.js content.js style.css icons -x '*.DS_Store'"
   }
 }
