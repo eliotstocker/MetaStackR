@@ -47,17 +47,25 @@ else
     mkdir -p "${INSTALL_DIR}"
 fi
 
-# 4. Fetch Latest Tag / Release URL
+# 4. Fetch Latest Core CLI Tag / Release URL
 if [ -n "${VERSION}" ]; then
     TARGET_TAG="${VERSION}"
 else
-    TARGET_TAG=$(curl -sSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' 2>/dev/null || echo "")
-    if [ -z "${TARGET_TAG}" ]; then
-        TARGET_TAG="latest"
+    # Query published releases and pick the newest core-v* tag (ignoring extension releases like openidea-v*, vscode-v*, etc.)
+    TARGET_TAG=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases?per_page=100" 2>/dev/null \
+        | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"core-v[^"]+"' \
+        | head -n 1 \
+        | sed -E 's/.*"([^"]+)".*/\1/' || true)
+
+    # Fallback to git ls-remote if the GitHub API is unavailable or rate-limited
+    if [ -z "${TARGET_TAG}" ] && command -v git >/dev/null 2>&1; then
+        TARGET_TAG=$(git ls-remote --tags --refs --sort=-v:refname "https://github.com/${REPO}.git" "core-v*" 2>/dev/null \
+            | head -n 1 \
+            | sed -E 's#.*/##' || true)
     fi
 fi
 
-echo -e "  • Target Version:  ${BOLD}${TARGET_TAG}${NC}"
+echo -e "  • Target Version:  ${BOLD}${TARGET_TAG:-unavailable}${NC}"
 echo -e "  • Target Location: ${BOLD}${INSTALL_DIR}/${BINARY_NAME}${NC}\n"
 
 TMP_DIR="$(mktemp -d)"
@@ -65,29 +73,38 @@ cleanup() { rm -rf "${TMP_DIR}"; }
 trap cleanup EXIT
 
 TARGET_FILE="${TMP_DIR}/${BINARY_NAME}"
-DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${TARGET_TAG}/${BINARY_NAME}-${OS}-${ARCH}"
-FALLBACK_URL="https://github.com/${REPO}/releases/download/${TARGET_TAG}/${BINARY_NAME}"
+HTTP_CODE="000"
 
-echo -e "📥 Downloading ${BINARY_NAME}..."
+if [ -n "${TARGET_TAG}" ]; then
+    DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${TARGET_TAG}/${BINARY_NAME}-${OS}-${ARCH}"
+    FALLBACK_URL="https://github.com/${REPO}/releases/download/${TARGET_TAG}/${BINARY_NAME}"
 
-HTTP_CODE=$(curl -sSL -w "%{http_code}" -o "${TARGET_FILE}" "${DOWNLOAD_URL}" 2>/dev/null || echo "000")
+    echo -e "📥 Downloading ${BINARY_NAME}..."
 
-if [ "${HTTP_CODE}" != "200" ]; then
-    # Try fallback generic binary name
-    HTTP_CODE=$(curl -sSL -w "%{http_code}" -o "${TARGET_FILE}" "${FALLBACK_URL}" 2>/dev/null || echo "000")
+    HTTP_CODE=$(curl -sSL -w "%{http_code}" -o "${TARGET_FILE}" "${DOWNLOAD_URL}" 2>/dev/null || echo "000")
+
+    if [ "${HTTP_CODE}" != "200" ]; then
+        # Try fallback generic binary name
+        HTTP_CODE=$(curl -sSL -w "%{http_code}" -o "${TARGET_FILE}" "${FALLBACK_URL}" 2>/dev/null || echo "000")
+    fi
 fi
 
 if [ "${HTTP_CODE}" != "200" ]; then
     # Fallback to Go build if installed
     if command -v go >/dev/null 2>&1; then
-        echo -e "${BLUE}Release binary download unavailable (${HTTP_CODE}). Installing via Go toolchain...${NC}"
+        echo -e "${BLUE}Prebuilt release binary unavailable (${HTTP_CODE}). Building from source via Go toolchain...${NC}"
         if [ -d "./cmd/git-meta" ] && [ -f "./go.mod" ]; then
             go build -o "${TARGET_FILE}" ./cmd/git-meta
         else
             go build -o "${TARGET_FILE}" "github.com/${REPO}/cmd/git-meta@latest" || go install "github.com/${REPO}/cmd/git-meta@latest"
         fi
     else
-        echo -e "${RED}Error: Failed to download ${BINARY_NAME} (HTTP ${HTTP_CODE}) and Go is not installed.${NC}"
+        if [ -z "${TARGET_TAG}" ]; then
+            echo -e "${RED}Error: Could not resolve the latest core-v* release tag, and Go is not available to build from source.${NC}"
+            echo -e "You can pin a version explicitly: ${BOLD}curl -fsSL https://metastac.kr/install.sh | VERSION=core-v1.9.1 bash${NC}"
+        else
+            echo -e "${RED}Error: Failed to download prebuilt ${BINARY_NAME} binary for ${TARGET_TAG} (HTTP ${HTTP_CODE}), and Go is not available to build from source.${NC}"
+        fi
         echo -e "Please download binaries manually from: https://github.com/${REPO}/releases"
         exit 1
     fi
