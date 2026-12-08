@@ -1,3 +1,22 @@
+## [1.9.2](https://github.com/eliotstocker/MetaStackR/compare/core-v1.9.1...core-v1.9.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **install:** resolve latest core-v* release in installer ([407fa23](https://github.com/eliotstocker/MetaStackR/commit/407fa233adb230428a2dbef4d7cfd27c8d8b4c21))
+* **jetbrains:** align VCS API overrides with 2023.3 ([3259bb8](https://github.com/eliotstocker/MetaStackR/commit/3259bb8d4108e3587d3f293fd4fb461b3e42877d))
+* **jetbrains:** use Git4Idea plugin id and Java 17 ([62dd57d](https://github.com/eliotstocker/MetaStackR/commit/62dd57dd5de46f35325f0c4877c0c154c1724df0))
+* **web:** link directly to latest release assets ([39cf0f4](https://github.com/eliotstocker/MetaStackR/commit/39cf0f49b76b7c2aedf12ddb99b1091b3841578a))
+
+
+### Features
+
+* **jetbrains:** hide pointers and add status pane ([d5b9f31](https://github.com/eliotstocker/MetaStackR/commit/d5b9f3169d12136a4616ad47d28a7ffa83cc137f))
+* **openidea:** add MetaStackr plugin for OpenIDEA ([b30ded7](https://github.com/eliotstocker/MetaStackR/commit/b30ded7e5b92382abb09845f3aa67d0e49dd4dce))
+* **vscode:** simplify SCM, status pane and tools ([ce61cf1](https://github.com/eliotstocker/MetaStackR/commit/ce61cf16836853a577817c41e6284165e083b318))
+* **web:** add integrations page for extensions ([c7587a7](https://github.com/eliotstocker/MetaStackR/commit/c7587a7e6ee86a08f76e5f0b9ac2fe416b0e2735))
+* **web:** replace opencode with openidea on site ([fff53cb](https://github.com/eliotstocker/MetaStackR/commit/fff53cb2d443f576f4eadc3bca61275d044f125f))
+
 ## [1.9.1](https://github.com/eliotstocker/MetaStackR/compare/core-v1.9.0...core-v1.9.1) (2026-12-05)
 
 
