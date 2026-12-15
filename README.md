@@ -4,6 +4,9 @@
 
 It enables developers to work transparently across a root meta-repository containing multiple Git submodules. Developers operate locally using familiar Git workflows, while MetaStackr automatically creates, tracks, synchronizes, and atomically merges child pull requests across sub-repositories on GitHub.
 
+> **Note on Creation & AI Assistance:**  
+> The idea, problem definition, and architectural direction behind `MetaStackr` were conceived, designed, and guided by human engineers. The underlying implementation, unit/E2E test suites, deployment manifests, and documentation were developed with strong assistance and augmentation from AI. All code is reviewed by humans before release.
+
 ---
 
 ## Key Features
